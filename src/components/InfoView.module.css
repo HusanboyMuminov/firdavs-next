@@ -314,6 +314,27 @@
   }
 }
 
+/* SMS · Telegram · WhatsApp · Instagram · TikTok in one row (labels a little smaller to fit);
+   3 + 2 on narrow phones. */
+.contactGrid[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.contactGrid[data-count="5"] .contactBtn {
+  padding: 10px 2px;
+}
+
+.contactGrid[data-count="5"] .contactLabel {
+  font-size: 11.5px;
+}
+
+@media (max-width: 374px) {
+  .contactGrid[data-count="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .contactBtn {
   display: flex;
   flex-direction: column;
@@ -359,6 +380,11 @@
 .contactBtn[data-kind="instagram"] .contactIcon {
   color: #c13584;
   background: #fbe8f3;
+}
+
+.contactBtn[data-kind="tiktok"] .contactIcon {
+  color: #111;
+  background: #e9eef0;
 }
 
 /* ── Social accounts (slightly larger, clearly visible handles) ───────── */

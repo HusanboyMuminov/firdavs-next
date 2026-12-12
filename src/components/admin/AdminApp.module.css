@@ -317,44 +317,6 @@
   color: var(--ink);
 }
 
-/* Recent activity */
-.recent {
-  display: flex;
-  flex-direction: column;
-}
-
-.recentRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-}
-
-.recentRow:last-child {
-  border-bottom: 0;
-}
-
-.recentWhat {
-  min-width: 0;
-  font-weight: 600;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.recentMeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
 .langChip {
   padding: 2px 7px;
   border-radius: 999px;
@@ -977,4 +939,186 @@
   font-size: 12px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+
+/* ── Accepting an order (admin or the kitchen's signed-in device) ───── */
+.acceptBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 8px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--green);
+  transition: transform 0.12s ease;
+}
+
+.acceptBtn:active {
+  transform: scale(0.98);
+}
+
+.acceptBtn:disabled {
+  opacity: 0.6;
+}
+
+.acceptedNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.acceptedChip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+/* ── Table history · 10 days ─────────────────────────────────────────── */
+.tableChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tableChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.tableChip[aria-pressed="true"] {
+  color: var(--on-dark);
+  border-color: var(--burgundy);
+  background: var(--burgundy);
+}
+
+.tableChip:disabled {
+  opacity: 0.4;
+}
+
+.tableChipCount {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--burgundy);
+  background: var(--burgundy-tint);
+}
+
+.tableLog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.tableEntry {
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--ivory);
+}
+
+/* ── Food stock ──────────────────────────────────────────────────────── */
+.stockList {
+  display: flex;
+  flex-direction: column;
+  max-height: 520px;
+  margin-top: 10px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.stockRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stockRow[data-soldout] .stockName {
+  color: var(--ink-3);
+}
+
+.stockName {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.stockAlt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.stockSaved {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--green);
+}
+
+.stockInput {
+  width: 72px;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  font: inherit;
+  font-size: 16px; /* no zoom-on-focus in iOS Safari */
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.soldOutToggle {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  background: var(--paper);
+}
+
+.soldOutToggle[aria-pressed="true"] {
+  color: #fff;
+  border-color: #8f1d2c;
+  background: #8f1d2c;
 }

@@ -20,6 +20,14 @@
   min-width: 0;
 }
 
+/* Notification bell right before the language picker (Home header). */
+.utilityEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .delivery {
   display: inline-flex;
   align-items: center;

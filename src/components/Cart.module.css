@@ -880,3 +880,52 @@
   color: var(--ink-3);
   background: var(--line);
 }
+
+/* ── Food stock (set by the admin) ───────────────────────────────────── */
+/* Can't add more than is left. */
+.stepBtn:disabled,
+.quickAdd:disabled,
+.addBtn:disabled,
+.qty button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* In place of the "+" on a dish that's SOLD OUT. */
+.soldOutPill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  color: #fff;
+  background: #8f1d2c;
+  box-shadow:
+    0 0 0 2px rgba(255, 253, 249, 0.9),
+    0 4px 12px -4px rgba(74, 13, 24, 0.75);
+}
+
+/* "Only 3 left" / "SOLD OUT" next to a dish. */
+.stockNote {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #8a4b00;
+  background: #fdf0d9;
+}
+
+.stockNote[data-soldout] {
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #8f1d2c;
+}

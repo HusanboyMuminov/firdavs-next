@@ -7,6 +7,7 @@ import { ui } from "@/i18n/ui";
 import { useCart } from "@/lib/cart";
 import { useFavorites } from "@/lib/favorites";
 import { back, isOverlayEntry, navigate, pushOverlay, useLocation } from "@/lib/history";
+import { useNoticeSync } from "@/lib/notifications";
 import { usePresence } from "@/lib/presence";
 import { parseRoute, routeHref, type CategoryFilter, type View } from "@/lib/routes";
 import { documentTitle } from "@/lib/titles";
@@ -39,6 +40,7 @@ export function MenuApp({ initialLang, initialPath }: Props) {
   const { ids: favorites, ready: favoritesReady, toggle: toggleFavorite } = useFavorites();
   const searchRef = useRef<HTMLInputElement>(null);
   const t = ui[lang];
+  useNoticeSync(); // "Your order has been accepted" reaches the guest on any screen (bell on Home)
 
   /* ── Scroll position per screen ─────────────────────────────────────── */
   const screenKey = `${view}:${category}`;

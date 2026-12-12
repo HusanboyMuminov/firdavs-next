@@ -25,6 +25,13 @@ export function formatDay(date: string, lang: Locale, style: "short" | "long"): 
   }).format(utc);
 }
 
+/** A moment in the given time zone → "13.12 04:01" (uz, ru) / "12. 13. 04:01" (ko) / "12/13 04:01" (en). */
+export function formatStamp(ms: number, lang: Locale, timeZone: string): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+  const time = new Intl.DateTimeFormat(lang, { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
+  return `${formatDay(day, lang, "short")} ${time}`;
+}
+
 const relative = new Map<Locale, Intl.RelativeTimeFormat>();
 
 /** Milliseconds elapsed → "5 minutes ago" / "5 daqiqa oldin" / "5분 전" / "5 минут назад". */

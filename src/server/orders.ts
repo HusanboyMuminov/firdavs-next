@@ -4,6 +4,7 @@ import { restaurant } from "@/data/restaurant";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
 import { getDb, kstDay } from "./db";
 import { kitchenNumber, sendSms, smsProvider } from "./sms";
+import { returnStock, takeStock } from "./stock";
 import { sendTelegram, telegramReady } from "./telegram";
 
 /**
@@ -33,12 +34,16 @@ export type Order = {
   error: string | null;
   /** Phone the guest left, only while it's kept (2 hours). */
   phone: string | null;
+  /** When an admin or the kitchen device accepted it (the guest is notified once). */
+  acceptedAt: number | null;
 };
 
 export const MAX_LINES = 50;
 export const MAX_QTY = 99;
 /** How long a guest's phone number and order history are kept for them. */
 export const GUEST_RETENTION_MS = 2 * 60 * 60_000;
+/** Rolling window of the admin's per-table history and of guests' in-app notices. */
+export const HISTORY_MS = 10 * 24 * 60 * 60_000;
 
 /** "1" … "14" only (no 0, signs, decimals, letters or leading zeros). */
 export function isTableNumber(value: unknown): value is string {
@@ -84,6 +89,7 @@ type Row = {
   sms_status: Order["smsStatus"];
   sms_error: string | null;
   phone: string | null;
+  accepted_at: number | null;
 };
 
 const toOrder = (r: Row): Order => ({
@@ -99,11 +105,12 @@ const toOrder = (r: Row): Order => ({
   smsStatus: r.sms_status,
   error: r.sms_error,
   phone: r.phone,
+  acceptedAt: r.accepted_at,
 });
 
 // A contact row past its expiry is never read, even before the cleanup removes it.
 const SELECT = `SELECT o.id, o.day_seq, o.table_no, o.lines, o.total, o.unpriced, o.lang, o.created_at, o.channel,
-  o.sms_status, o.sms_error, c.phone
+  o.sms_status, o.sms_error, c.phone, o.accepted_at
   FROM orders o LEFT JOIN order_contacts c ON c.order_id = o.id AND c.expires_at > unixepoch() * 1000`;
 
 /** Deletes guests' phone numbers older than 2 hours (orders themselves are kept). */
@@ -118,6 +125,7 @@ if (!timers.__firdavsContactPurge) {
   timers.__firdavsContactPurge = setInterval(() => {
     try {
       purgeExpiredContacts();
+      purgeOldNotifications();
     } catch (error) {
       console.error("[orders] contact cleanup failed:", error);
     }
@@ -148,6 +156,7 @@ export function createOrder(input: {
   const create = db.transaction(() => {
     const existing = db.prepare(`${SELECT} WHERE o.request_id = ?`).get(input.requestId) as Row | undefined;
     if (existing) return { order: toOrder(existing), duplicate: true };
+    takeStock(db, input.lines); // throws OutOfStockError (and saves nothing) if a counted dish is short
     const now = Date.now();
     const day = kstDay(now);
     const info = db
@@ -237,11 +246,110 @@ export function cancelOrder(requestId: string): { order: Order; changed: boolean
   const row = db.prepare(`${SELECT} WHERE o.request_id = ?`).get(requestId) as Row | undefined;
   if (!row) return "not_found";
   if (row.sms_status === "cancelled") return { order: toOrder(row), changed: false };
-  const { changes } = db
-    .prepare("UPDATE orders SET sms_status = 'cancelled' WHERE id = ? AND sms_status IN ('not_configured', 'failed')")
-    .run(row.id);
-  if (changes === 0) return "not_cancellable";
+  const cancel = db.transaction(() => {
+    const { changes } = db
+      .prepare("UPDATE orders SET sms_status = 'cancelled' WHERE id = ? AND sms_status IN ('not_configured', 'failed')")
+      .run(row.id);
+    if (changes > 0) returnStock(db, JSON.parse(row.lines) as OrderLine[]); // the food was never made
+    return changes;
+  });
+  if (cancel.immediate() === 0) return "not_cancellable";
   return { order: toOrder({ ...row, sms_status: "cancelled" }), changed: true };
+}
+
+/** Deletes guests' in-app notices older than 10 days (orders themselves are kept). */
+export function purgeOldNotifications(): void {
+  getDb().prepare("DELETE FROM order_notifications WHERE created_at <= ?").run(Date.now() - HISTORY_MS);
+}
+
+/**
+ * Accepts an order (an admin, or the kitchen's signed-in device). The first
+ * acceptance records the time and creates the guest's notice; any later one —
+ * from another device or a double tap — changes nothing and notifies no one again.
+ */
+export function acceptOrder(id: number): { order: Order; changed: boolean } | "not_found" | "cancelled" {
+  const db = getDb();
+  const accept = db.transaction(() => {
+    const row = db.prepare(`${SELECT} WHERE o.id = ?`).get(id) as Row | undefined;
+    if (!row) return "not_found" as const;
+    if (row.sms_status === "cancelled") return "cancelled" as const;
+    if (row.accepted_at !== null) return { order: toOrder(row), changed: false };
+    const now = Date.now();
+    db.prepare("UPDATE orders SET accepted_at = ? WHERE id = ? AND accepted_at IS NULL").run(now, id);
+    db.prepare("INSERT OR IGNORE INTO order_notifications (order_id, kind, created_at) VALUES (?, 'accepted', ?)").run(id, now);
+    return { order: toOrder({ ...row, accepted_at: now }), changed: true };
+  });
+  return accept.immediate();
+}
+
+export type GuestNotification = {
+  id: number;
+  kind: "accepted";
+  createdAt: number;
+  number: number;
+  table: string;
+  /** The guest's own order id (their browser sent it), so it knows which order this is about. */
+  requestId: string;
+};
+
+/** The in-app notices for a guest's own orders (by their request ids) from the last 10 days. */
+export function guestNotifications(requestIds: string[]): GuestNotification[] {
+  if (requestIds.length === 0) return [];
+  purgeOldNotifications();
+  const rows = getDb()
+    .prepare(
+      `SELECT n.id, n.kind, n.created_at, o.day_seq, o.table_no, o.request_id FROM order_notifications n
+       JOIN orders o ON o.id = n.order_id
+       WHERE o.request_id IN (${requestIds.map(() => "?").join(",")}) AND n.created_at > ? ORDER BY n.id DESC`,
+    )
+    .all(...requestIds, Date.now() - HISTORY_MS) as {
+    id: number;
+    kind: "accepted";
+    created_at: number;
+    day_seq: number;
+    table_no: string;
+    request_id: string;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    createdAt: r.created_at,
+    number: r.day_seq,
+    table: r.table_no,
+    requestId: r.request_id,
+  }));
+}
+
+export type TableHistory = {
+  table: string;
+  entries: { id: number; number: number; createdAt: number; acceptedAt: number | null; items: { name: string; qty: number }[] }[];
+};
+
+/**
+ * Each table's ordered food over the last 10 days, oldest first (cancelled orders
+ * are left out — that food was never made). Older orders simply drop out of this
+ * view; nothing is deleted.
+ */
+export function tableHistory(): TableHistory[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT id, day_seq, table_no, lines, created_at, accepted_at FROM orders
+       WHERE created_at > ? AND sms_status != 'cancelled' ORDER BY created_at, id`,
+    )
+    .all(Date.now() - HISTORY_MS) as { id: number; day_seq: number; table_no: string; lines: string; created_at: number; accepted_at: number | null }[];
+  const byTable = new Map<string, TableHistory>();
+  for (const r of rows) {
+    const entry = byTable.get(r.table_no) ?? { table: r.table_no, entries: [] };
+    entry.entries.push({
+      id: r.id,
+      number: r.day_seq,
+      createdAt: r.created_at,
+      acceptedAt: r.accepted_at,
+      items: (JSON.parse(r.lines) as OrderLine[]).map((l) => ({ name: l.name, qty: l.qty })),
+    });
+    byTable.set(r.table_no, entry);
+  }
+  return [...byTable.values()].sort((a, b) => Number(a.table) - Number(b.table));
 }
 
 /** A guest's own recent orders (by their request ids), only within the 2-hour window. */

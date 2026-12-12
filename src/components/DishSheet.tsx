@@ -11,7 +11,7 @@ import {
 import type { Dish } from "@/data/menu";
 import { priceLabel } from "@/lib/format";
 import { useApp } from "./AppContext";
-import { AddToCartButton } from "./Cart";
+import { AddToCartButton, StockNote } from "./Cart";
 import { iconTags, otherNames, popHeart, type IconTag } from "./DishCard";
 import { DishImage, SHEET_IMAGE_SIZES } from "./DishImage";
 import { CloseIcon, FlameIcon, HeartIcon, LeafIcon, UsersIcon } from "./icons";
@@ -173,6 +173,7 @@ function SheetContent({
             <p className={styles.alt3} lang={third}>
               {dish.name[third]}
             </p>
+            <StockNote dishId={dish.id} className={styles.stock} hideSoldOut />
           </div>
           {dish.price !== null && <p className={styles.price}>{priceLabel(dish)}</p>}
         </div>

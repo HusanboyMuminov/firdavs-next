@@ -131,6 +131,26 @@ CREATE TABLE IF NOT EXISTS gallery_hidden (
   item_id TEXT PRIMARY KEY
 );
 
+-- Food stock set by an admin. qty NULL = not counted (no limit); sold_out = marked SOLD OUT by hand.
+-- Orders take from qty; a guest's cancelled order gives it back.
+CREATE TABLE IF NOT EXISTS dish_stock (
+  dish_id    TEXT PRIMARY KEY,
+  qty        INTEGER,
+  sold_out   INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+-- In-app notices for the guest who placed an order ("Your order has been accepted"); one per order
+-- and kind, kept 10 days like the table order history.
+CREATE TABLE IF NOT EXISTS order_notifications (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER NOT NULL,
+  kind       TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (order_id, kind)
+);
+CREATE INDEX IF NOT EXISTS order_notifications_created ON order_notifications(created_at);
+
 -- The admin's devices that get alerts (new guests, orders, messages).
 CREATE TABLE IF NOT EXISTS admin_push_subscriptions (
   endpoint   TEXT PRIMARY KEY,
@@ -171,6 +191,10 @@ function migrate(db: Database.Database) {
   }
   if (!columns.some((c) => c.name === "day")) {
     db.exec("ALTER TABLE orders ADD COLUMN day TEXT; ALTER TABLE orders ADD COLUMN day_seq INTEGER;");
+  }
+  // When an admin (or the kitchen's signed-in device) accepted the order; set once.
+  if (!columns.some((c) => c.name === "accepted_at")) {
+    db.exec("ALTER TABLE orders ADD COLUMN accepted_at INTEGER");
   }
   // Older orders get their daily number once (oldest first); numbers are never reassigned.
   const missing = db.prepare("SELECT id, created_at FROM orders WHERE day IS NULL ORDER BY id").all() as {

@@ -4,6 +4,7 @@ import { restaurant } from "@/data/restaurant";
 import { isPlainClick, useApp } from "./AppContext";
 import { ScooterIcon } from "./icons";
 import { LanguagePicker } from "./LanguageSwitcher";
+import { NotificationBell } from "./NotificationCenter";
 import { StarMark } from "./Ornament";
 import styles from "./Headers.module.css";
 
@@ -37,7 +38,10 @@ export function BrandHeader() {
             <span className={styles.deliveryText}>{t.deliveryAvailable}</span>
           </span>
         )}
-        <HeaderLanguage />
+        <div className={styles.utilityEnd}>
+          <NotificationBell />
+          <HeaderLanguage />
+        </div>
       </div>
       <div className={styles.lockup}>
         <StarMark size={46} className={styles.mark} />

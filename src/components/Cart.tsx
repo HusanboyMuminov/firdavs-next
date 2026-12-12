@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { restaurant } from "@/data/restaurant";
 import { orderTotal, useCart, type CartItem } from "@/lib/cart";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
+import { trackOrder } from "@/lib/notifications";
 import { readHistory, readPhone, rememberOrder, rememberPhone, writeHistory, type HistoryEntry } from "@/lib/order-history";
+import { availableOf, refreshStock, SHOW_LEFT_AT, useStock } from "@/lib/stock";
 import { useApp } from "./AppContext";
 import { BagIcon, CheckIcon, CloseIcon, CopyIcon, MessageIcon, MinusIcon, PlusIcon, TelegramIcon, TrashIcon } from "./icons";
 import styles from "./Cart.module.css";
@@ -111,6 +113,7 @@ function LinePrice({ item }: { item: CartItem }) {
 export function CartSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, lang } = useApp();
   const { items, changeQty, clear } = useCart();
+  const stock = useStock();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [phase, setPhase] = useState<Phase>("cart");
   const [table, setTable] = useState("");
@@ -260,7 +263,18 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       }
       if (!response.ok) {
-        const code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
+        const failure = (await response.json().catch(() => ({}))) as { error?: string; items?: { id: string; available: number }[] };
+        const code = failure.error;
+        if (code === "out_of_stock") {
+          // Nothing was ordered: say which dishes are short and how many are left.
+          const short = (failure.items ?? []).map(({ id, available }) => {
+            const name = items.find((i) => i.dish.id === id)?.dish.name[lang] ?? id;
+            return `${name} — ${available > 0 ? t.cart.onlyLeft(available) : t.cart.soldOut}`;
+          });
+          setError(t.cart.outOfStock(short.join(", ")));
+          void refreshStock();
+          return;
+        }
         setError(
           code === "invalid_table"
             ? t.cart.tableUnknown
@@ -287,6 +301,8 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       setResult(data);
       setCopied(false);
       setPhase("done");
+      trackOrder(id); // so "Your order has been accepted" can reach this device
+      void refreshStock(); // the order took from the stock
       rememberPhone(phone.trim());
       setHistory(
         rememberOrder({
@@ -505,6 +521,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <ul className={styles.lines}>
               {items.map((item) => {
                 const { dish, qty } = item;
+                const available = availableOf(stock, dish.id); // null = no limit
                 return (
                   <li key={dish.id} className={styles.line}>
                     <div className={styles.lineText}>
@@ -517,6 +534,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                         </span>
                       )}
                       <LinePrice item={item} />
+                      <StockNote dishId={dish.id} />
                     </div>
                     <div className={styles.qty}>
                       {/* −1 each press; the dish leaves the cart only when its quantity reaches 0. */}
@@ -526,7 +544,12 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                       <span className={styles.qtyValue} aria-live="polite">
                         {qty}
                       </span>
-                      <button type="button" aria-label={t.cart.increase} onClick={() => changeQty(dish.id, qty + 1)}>
+                      <button
+                        type="button"
+                        aria-label={available !== null && qty >= available ? t.cart.noMore : t.cart.increase}
+                        disabled={available !== null && qty >= available}
+                        onClick={() => changeQty(dish.id, qty + 1)}
+                      >
                         <PlusIcon size={16} />
                       </button>
                     </div>
@@ -661,8 +684,13 @@ export function AddToCartButton({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const qty = ready ? qtyOf(dishId) : 0;
+  // Stock set by the admin: null = no limit (as before); 0 = SOLD OUT.
+  const available = availableOf(useStock(), dishId);
+  const soldOut = available === 0;
+  const atLimit = available !== null && qty >= available;
 
   const onAdd = () => {
+    if (atLimit) return;
     add(dishId);
     setJustAdded(true);
     clearTimeout(timer.current);
@@ -672,6 +700,7 @@ export function AddToCartButton({
   // Menu cards: a compact − qty + on the photo ("−" only once the dish is in the
   // cart; each press is exactly one, and the dish leaves the cart only at 0).
   if (variant === "stepper") {
+    if (soldOut && qty === 0) return <span className={`${styles.soldOutPill} ${className ?? ""}`}>{t.cart.soldOut}</span>;
     return (
       <span className={`${styles.stepper} ${className ?? ""}`}>
         {qty > 0 && (
@@ -688,7 +717,8 @@ export function AddToCartButton({
           type="button"
           className={styles.stepBtn}
           data-added={justAdded || undefined}
-          aria-label={qty > 0 ? t.cart.addOneMore(qty) : t.cart.add}
+          aria-label={atLimit ? t.cart.noMore : qty > 0 ? t.cart.addOneMore(qty) : t.cart.add}
+          disabled={atLimit}
           onClick={onAdd}
         >
           {justAdded ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
@@ -698,12 +728,14 @@ export function AddToCartButton({
   }
 
   if (variant === "icon") {
+    if (soldOut && qty === 0) return <span className={`${styles.soldOutPill} ${className ?? ""}`}>{t.cart.soldOut}</span>;
     return (
       <button
         type="button"
         className={`${styles.quickAdd} ${className ?? ""}`}
         data-added={justAdded || undefined}
-        aria-label={qty > 0 ? t.cart.addOneMore(qty) : t.cart.add}
+        aria-label={atLimit ? t.cart.noMore : qty > 0 ? t.cart.addOneMore(qty) : t.cart.add}
+        disabled={atLimit}
         onClick={onAdd}
       >
         {justAdded ? <CheckIcon size={18} /> : <PlusIcon size={18} />}
@@ -717,11 +749,32 @@ export function AddToCartButton({
   }
 
   return (
-    <button type="button" className={`${styles.addBtn} ${className ?? ""}`} data-added={justAdded || undefined} onClick={onAdd}>
+    <button
+      type="button"
+      className={`${styles.addBtn} ${className ?? ""}`}
+      data-added={justAdded || undefined}
+      disabled={atLimit}
+      onClick={onAdd}
+    >
       {justAdded ? <CheckIcon size={20} /> : <BagIcon size={20} />}
-      {justAdded ? t.cart.added : t.cart.add}
+      {justAdded ? t.cart.added : atLimit ? (soldOut ? t.cart.soldOut : t.cart.noMore) : t.cart.add}
       {qty > 0 && !justAdded && <span className={styles.addCount}>{t.cart.inCart(qty)}</span>}
     </button>
+  );
+}
+
+/**
+ * "SOLD OUT", or "Only N left" once 4 or fewer remain; nothing for dishes without a limit.
+ * `hideSoldOut` where the add button already says SOLD OUT (menu card, dish sheet).
+ */
+export function StockNote({ dishId, className, hideSoldOut }: { dishId: string; className?: string; hideSoldOut?: boolean }) {
+  const { t } = useApp();
+  const available = availableOf(useStock(), dishId);
+  if (available === null || available > SHOW_LEFT_AT || (hideSoldOut && available === 0)) return null;
+  return (
+    <span className={`${styles.stockNote} ${className ?? ""}`} data-soldout={available === 0 || undefined}>
+      {available === 0 ? t.cart.soldOut : t.cart.onlyLeft(available)}
+    </span>
   );
 }
 

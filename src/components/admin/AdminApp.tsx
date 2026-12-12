@@ -7,10 +7,23 @@ import { restaurant } from "@/data/restaurant";
 import { LOCALE_COOKIE, isLocale, localeLabels, localeNames, locales, type Locale } from "@/i18n/config";
 import { ui, type UI } from "@/i18n/ui";
 import { formatPrice } from "@/lib/format";
-import { formatAgo } from "@/lib/intl";
+import { formatAgo, formatStamp } from "@/lib/intl";
 import { ADMIN_PUSH, disablePush, enablePush, readPushStatus, updatePushLanguage, type PushStatus } from "@/lib/push-client";
 import type { Stats } from "@/server/analytics";
-import { ActivityIcon, ArrowIcon, BagIcon, BellIcon, GalleryIcon, LogoutIcon, MessageIcon, PhoneIcon, SendIcon, WifiIcon } from "../icons";
+import {
+  ActivityIcon,
+  ArrowIcon,
+  BagIcon,
+  BellIcon,
+  CheckIcon,
+  ClockIcon,
+  GalleryIcon,
+  LogoutIcon,
+  MessageIcon,
+  PhoneIcon,
+  SendIcon,
+  WifiIcon,
+} from "../icons";
 import { LanguagePicker } from "../LanguageSwitcher";
 import { StarMark } from "../Ornament";
 import { DailyChart, RankedBars } from "./AdminCharts";
@@ -318,6 +331,10 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
 
       <OrdersPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
 
+      <TableHistoryCard t={t} lang={lang} live={live} />
+
+      <StockCard t={t} lang={lang} live={live} />
+
       <NetworkCard t={t} />
 
       <MessagesPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
@@ -360,26 +377,6 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
           empty={t.admin.noData}
           rows={stats.topScreens.map((s) => ({ key: s.path, label: screenLabel(s.path, t, lang), value: s.n }))}
         />
-      </Card>
-
-      <Card title={t.admin.recent}>
-        {stats.recent.length === 0 ? (
-          <p className={styles.muted}>{t.admin.noData}</p>
-        ) : (
-          <ul className={styles.recent}>
-            {stats.recent.map((r, i) => (
-              <li key={`${r.ts}-${i}`} className={styles.recentRow}>
-                <span className={styles.recentWhat}>
-                  {r.dish ? (dishById.get(r.dish)?.name[lang] ?? r.dish) : screenLabel(r.path, t, lang)}
-                </span>
-                <span className={styles.recentMeta}>
-                  <span className={styles.langChip}>{isLocale(r.lang) ? localeLabels[r.lang] : r.lang}</span>
-                  {formatAgo(stats.generatedAt - r.ts, lang)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </Card>
 
       <PushComposer stats={stats} lang={lang} t={t} />
@@ -609,6 +606,7 @@ type AdminOrder = {
   error: string | null;
   number: number;
   phone: string | null;
+  acceptedAt: number | null;
 };
 type OrdersData = {
   orders: AdminOrder[];
@@ -621,6 +619,7 @@ const PROVIDER_NAME = { solapi: "Solapi", twilio: "Twilio" } as const;
 /** Latest table orders (stored on the server) and whether the kitchen SMS is set up. */
 function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolean; now: number }) {
   const [data, setData] = useState<OrdersData | null>(null);
+  const [accepting, setAccepting] = useState<number | null>(null);
   const clock = useMemo(
     () => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: restaurant.timeZone }),
     [lang],
@@ -642,6 +641,24 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
       clearInterval(timer);
     };
   }, [live]);
+
+  // Accept (this device can be the admin's phone or the kitchen's signed-in device). The server
+  // records it once and notifies the guest once, however many devices press it.
+  const accept = async (id: number) => {
+    if (accepting !== null) return;
+    setAccepting(id);
+    try {
+      const response = await postJson(`/api/admin/orders/${id}/accept`);
+      if (response.ok) {
+        const { acceptedAt } = (await response.json()) as { acceptedAt: number };
+        setData((d) => d && { ...d, orders: d.orders.map((o) => (o.id === id ? { ...o, acceptedAt } : o)) });
+      }
+    } catch {
+      // offline: the button stays, so it can be pressed again
+    } finally {
+      setAccepting(null);
+    }
+  };
 
   const status = ({ smsStatus: s, channel }: AdminOrder) => {
     const tg = channel === "telegram";
@@ -713,8 +730,293 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
                 {o.unpriced === o.lines.length ? t.cart.totalByStaff : formatPrice(o.total)}
                 {o.unpriced > 0 && o.unpriced < o.lines.length ? " +" : ""}
               </p>
+              {o.smsStatus !== "cancelled" &&
+                (o.acceptedAt !== null ? (
+                  <p className={styles.acceptedNote}>
+                    <CheckIcon size={15} />
+                    {t.admin.orders.acceptedAt(clock.format(o.acceptedAt))}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.acceptBtn}
+                    onClick={() => accept(o.id)}
+                    disabled={accepting !== null}
+                    aria-busy={accepting === o.id || undefined}
+                  >
+                    <CheckIcon size={16} />
+                    {accepting === o.id ? t.admin.orders.accepting : t.admin.orders.accept}
+                  </button>
+                ))}
             </li>
           ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type TableHistoryData = {
+  days: number;
+  tables: {
+    table: string;
+    entries: { id: number; number: number; createdAt: number; acceptedAt: number | null; items: { name: string; qty: number }[] }[];
+  }[];
+};
+
+/** Each table's ordered food over the last 10 days (oldest first); older entries drop out on the server. */
+function TableHistoryCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
+  const [data, setData] = useState<TableHistoryData | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!live) return;
+    let cancelled = false;
+    const load = () =>
+      getJson<TableHistoryData>("/api/admin/table-history")
+        .then((next) => {
+          if (!cancelled) setData(next);
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [live]);
+
+  const byTable = new Map((data?.tables ?? []).map((tb) => [tb.table, tb.entries]));
+  const table = picked ?? data?.tables[0]?.table ?? null;
+  const entries = table ? (byTable.get(table) ?? []) : [];
+  const tables = Array.from({ length: restaurant.tables }, (_, i) => String(i + 1));
+
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="admin-tables">
+      <h2 id="admin-tables" className={styles.cardTitle}>
+        <ClockIcon size={19} />
+        {t.admin.tables.title}
+      </h2>
+      <p className={styles.muted}>{t.admin.tables.hint}</p>
+      {data === null ? (
+        <div className={styles.loadingSmall} aria-busy="true" />
+      ) : data.tables.length === 0 ? (
+        <p className={styles.muted}>{t.admin.tables.empty}</p>
+      ) : (
+        <>
+          <div className={styles.tableChips} role="group" aria-label={t.admin.tables.title}>
+            {tables.map((n) => {
+              const count = byTable.get(n)?.length ?? 0;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className={styles.tableChip}
+                  aria-pressed={n === table}
+                  disabled={count === 0}
+                  onClick={() => setPicked(n)}
+                >
+                  {t.admin.tables.table(n)}
+                  {count > 0 && <span className={styles.tableChipCount}>{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {table && (
+            <>
+              <h3 className={styles.subhead}>
+                {t.admin.tables.table(table)} · {t.admin.tables.count(entries.length)}
+              </h3>
+              <ol className={styles.tableLog}>
+                {entries.map((e) => (
+                  <li key={e.id} className={styles.tableEntry}>
+                    <div className={styles.orderTop}>
+                      <span className={styles.orderId}>#{e.number}</span>
+                      <span className={styles.threadTime}>{formatStamp(e.createdAt, lang, restaurant.timeZone)}</span>
+                      {e.acceptedAt !== null && <span className={styles.acceptedChip}>{t.admin.tables.accepted}</span>}
+                    </div>
+                    <ul className={styles.orderLines}>
+                      {e.items.map((item, i) => (
+                        <li key={i}>
+                          <span lang="uz">{item.name}</span>
+                          <span>× {item.qty}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+type StockMap = Record<string, { qty: number | null; soldOut: boolean }>;
+const allDishes = [...dishById.values()];
+
+/**
+ * Food stock: portions left per dish (empty = no limit) and a SOLD OUT switch.
+ * Orders take from the stock on the server; guests see "Only N left" at 4 or
+ * fewer and SOLD OUT at 0.
+ */
+function StockCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
+  const [stock, setStock] = useState<StockMap | null>(null);
+  const [query, setQuery] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({}); // quantities being typed
+  const [saved, setSaved] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Saves go out one at a time, in order; each one builds on what the previous one stored,
+  // so a quantity typed and SOLD OUT pressed right after never overwrite each other.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef<StockMap>({});
+  const pending = useRef(0);
+
+  useEffect(() => {
+    if (!live) return;
+    let cancelled = false;
+    const load = () =>
+      getJson<{ stock: StockMap }>("/api/admin/stock")
+        .then((next) => {
+          if (cancelled || pending.current > 0) return; // a save in flight is newer than this
+          latest.current = next.stock;
+          setStock(next.stock);
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [live]);
+
+  /** A typed quantity: number, null (empty = no limit) or undefined (not a valid number). */
+  const parse = (raw: string): number | null | undefined => {
+    const text = raw.trim();
+    if (text === "") return null;
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 0 && n <= 9999 ? n : undefined;
+  };
+
+  /** `typed`: the input text this save stores (its draft is cleared only if it's still that text). */
+  const save = (id: string, patch: { qty?: number | null; toggleSoldOut?: boolean }, typed?: string) => {
+    setFailed(false);
+    pending.current += 1;
+    queue.current = queue.current.then(async () => {
+      const current = latest.current[id];
+      const qty = patch.qty !== undefined ? patch.qty : (current?.qty ?? null);
+      const soldOut = patch.toggleSoldOut ? !current?.soldOut : Boolean(current?.soldOut);
+      try {
+        const response = await postJson("/api/admin/stock", { dishId: id, qty, soldOut });
+        if (!response.ok) throw new Error(String(response.status));
+        const next = { ...latest.current };
+        if (qty === null && !soldOut) delete next[id];
+        else next[id] = { qty, soldOut };
+        latest.current = next;
+        setStock(next);
+        if (typed !== undefined) {
+          setDrafts((d) => {
+            if (d[id] !== typed) return d; // typed again meanwhile: keep the newer text
+            const rest = { ...d };
+            delete rest[id];
+            return rest;
+          });
+        }
+        setSaved(id);
+      } catch {
+        setFailed(true);
+      } finally {
+        pending.current -= 1;
+      }
+    });
+  };
+
+  const commit = (id: string) => {
+    if (drafts[id] === undefined) return;
+    const qty = parse(drafts[id]);
+    if (qty === undefined) {
+      setFailed(true);
+      return;
+    }
+    save(id, { qty }, drafts[id]);
+  };
+
+  const q = query.trim().toLowerCase();
+  const list = q ? allDishes.filter((d) => d.name.uz.toLowerCase().includes(q) || d.name[lang].toLowerCase().includes(q)) : allDishes;
+
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="admin-stock">
+      <h2 id="admin-stock" className={styles.cardTitle}>
+        <BagIcon size={19} />
+        {t.admin.stock.title}
+      </h2>
+      <p className={styles.muted}>{t.admin.stock.hint}</p>
+      <input
+        className={styles.captionInput}
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t.admin.stock.search}
+        aria-label={t.admin.stock.search}
+      />
+      {failed && (
+        <p className={styles.formError} role="alert">
+          {t.admin.stock.failed}
+        </p>
+      )}
+      {stock === null ? (
+        <div className={styles.loadingSmall} aria-busy="true" />
+      ) : list.length === 0 ? (
+        <p className={styles.muted}>{t.admin.stock.empty}</p>
+      ) : (
+        <ul className={styles.stockList}>
+          {list.map((dish) => {
+            const entry = stock[dish.id];
+            const soldOut = Boolean(entry?.soldOut) || entry?.qty === 0;
+            return (
+              <li key={dish.id} className={styles.stockRow} data-soldout={soldOut || undefined}>
+                <span className={styles.stockName}>
+                  <span lang="uz">{dish.name.uz}</span>
+                  {lang !== "uz" && <span className={styles.stockAlt}>{dish.name[lang]}</span>}
+                </span>
+                {saved === dish.id && (
+                  <span className={styles.stockSaved} title={t.admin.stock.saved}>
+                    <CheckIcon size={15} />
+                  </span>
+                )}
+                <input
+                  className={styles.stockInput}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={9999}
+                  placeholder="∞"
+                  title={t.admin.stock.unlimited}
+                  aria-label={`${dish.name.uz}: ${t.admin.stock.qty}`}
+                  value={drafts[dish.id] ?? (entry?.qty ?? "")}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [dish.id]: e.target.value }))}
+                  onBlur={() => commit(dish.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.soldOutToggle}
+                  aria-pressed={Boolean(entry?.soldOut)}
+                  onClick={() => save(dish.id, { toggleSoldOut: true })} // a typed quantity was saved on blur, just before
+                >
+                  {t.admin.stock.markSoldOut}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

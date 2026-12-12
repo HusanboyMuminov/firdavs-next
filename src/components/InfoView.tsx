@@ -7,13 +7,7 @@ import { contactUrls, mapUrls, restaurant, type DayHours } from "@/data/restaura
 import type { Locale } from "@/i18n/config";
 import { fetchThread, linkChatPush, sendChatMessage, type ChatMessage } from "@/lib/chat-client";
 import { getOpenStatus, useNow } from "@/lib/hours";
-import {
-  disablePush,
-  enablePush,
-  readPushStatus,
-  updatePushLanguage,
-  type PushStatus,
-} from "@/lib/push-client";
+import { enablePush, readPushStatus, type PushStatus } from "@/lib/push-client";
 import { useApp } from "./AppContext";
 import { HalalSeal } from "./Headers";
 import {
@@ -29,6 +23,7 @@ import {
   ScooterIcon,
   SendIcon,
   TelegramIcon,
+  TikTokIcon,
   WhatsAppIcon,
 } from "./icons";
 import { OpenStatus } from "./OpenStatus";
@@ -102,6 +97,9 @@ function ContactCard() {
   }
   if (mainInstagram) {
     actions.push({ key: "instagram", href: mainInstagram.url, label: t.info.instagram, icon: <InstagramIcon size={21} />, external: true });
+  }
+  if (links.tiktok) {
+    actions.push({ key: "tiktok", href: links.tiktok, label: t.info.tiktok, icon: <TikTokIcon size={21} />, external: true });
   }
 
   // Every account by name, slightly larger, so guests can find and follow them.
@@ -325,98 +323,6 @@ function ChatCard() {
   );
 }
 
-/** Web Push opt-in. Permission is requested only from the button tap. */
-function NotificationsCard() {
-  const { t, lang } = useApp();
-  const [push, setPush] = useState<{ status: PushStatus | "loading"; key: string | null }>({
-    status: "loading",
-    key: null,
-  });
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    readPushStatus()
-      .then((result) => {
-        if (!cancelled) setPush(result);
-      })
-      .catch(() => {
-        if (!cancelled) setPush({ status: "unavailable", key: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Notifications can be sent per language: keep the server in sync when it changes.
-  const subscribed = push.status === "on";
-  useEffect(() => {
-    if (subscribed) updatePushLanguage(lang).catch(() => {});
-  }, [subscribed, lang]);
-
-  if (push.status === "unavailable") return null; // not configured on the server
-
-  const toggle = async () => {
-    if (busy || !push.key) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      const status = push.status === "on" ? await disablePush() : await enablePush(push.key, lang);
-      setPush((p) => ({ ...p, status }));
-      if (status === "on") await linkChatPush(); // reply alerts for an existing conversation
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const note =
-    push.status === "unsupported"
-      ? t.notify.unsupported
-      : push.status === "install"
-        ? t.notify.install
-        : push.status === "denied"
-          ? t.notify.denied
-          : null;
-  const canToggle = push.status === "on" || push.status === "off" || push.status === "loading";
-
-  return (
-    <Card icon={<BellIcon size={19} />} title={t.notify.title}>
-      <p className={styles.text}>{t.notify.about}</p>
-      {push.status === "on" && (
-        <p className={styles.notifyOn}>
-          <CheckIcon size={17} />
-          {t.notify.on}
-        </p>
-      )}
-      {note && <p className={styles.notifyNote}>{note}</p>}
-      {canToggle && (
-        <button
-          type="button"
-          className={push.status === "on" ? styles.secondaryBtn : styles.primaryBtn}
-          onClick={toggle}
-          disabled={busy || push.status === "loading"}
-          aria-busy={busy || undefined}
-        >
-          <BellIcon size={18} />
-          {busy || push.status === "loading"
-            ? t.notify.working
-            : push.status === "on"
-              ? t.notify.disable
-              : t.notify.enable}
-        </button>
-      )}
-      {failed && (
-        <p className={styles.error} role="alert">
-          {t.notify.error}
-        </p>
-      )}
-    </Card>
-  );
-}
-
 export function InfoView() {
   const { t, lang } = useApp();
   const maps = mapUrls();
@@ -511,8 +417,6 @@ export function InfoView() {
           </a>
         </Card>
       )}
-
-      <NotificationsCard />
 
       <Card icon={<StarMark size={19} />} title={t.info.halal}>
         <ul className={styles.points}>

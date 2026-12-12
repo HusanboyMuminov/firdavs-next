@@ -1,6 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { isLocale } from "@/i18n/config";
 import { formatPrice } from "@/lib/format";
+import { isAdminRequest } from "@/server/admin-auth";
 import { clientIp, createRateLimiter, errorResponse, isSameOrigin, json, readJson } from "@/server/http";
 import { notifyAdmins } from "@/server/notify";
 import { orderIpAllowed } from "@/server/order-access";
@@ -15,6 +16,7 @@ import {
   parsePhone,
   purgeExpiredContacts,
 } from "@/server/orders";
+import { OutOfStockError } from "@/server/stock";
 
 // Per IP (guests on the restaurant Wi-Fi share one); repeated presses of one order don't count twice.
 const limiter = createRateLimiter(20, 10 * 60_000);
@@ -47,7 +49,8 @@ export async function POST(request: NextRequest) {
   if (phone === undefined) return errorResponse(400, "invalid_phone");
   if (!isTableNumber(table)) return errorResponse(400, "invalid_table"); // tables 1–14 only
   // Ordering only from the restaurant Wi-Fi (checked here on the server; browsing is never restricted).
-  if (!orderIpAllowed(request)) return errorResponse(403, "wifi_required");
+  // A signed-in admin device (its own revocable token, checked on the server) may order from any network.
+  if (!orderIpAllowed(request) && !isAdminRequest(request)) return errorResponse(403, "wifi_required");
 
   try {
     purgeExpiredContacts();
@@ -81,6 +84,8 @@ export async function POST(request: NextRequest) {
       duplicate ? 200 : 201,
     );
   } catch (error) {
+    // Not enough of a counted dish (or it's SOLD OUT): nothing was saved; say which and how many are left.
+    if (error instanceof OutOfStockError) return json({ error: "out_of_stock", items: error.items }, 409);
     console.error("[api/orders]", error);
     return errorResponse(503, "unavailable");
   }

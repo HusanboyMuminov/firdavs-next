@@ -246,3 +246,8 @@
   color: var(--on-dark);
   background: var(--burgundy);
 }
+
+/* "Only 3 left" / "SOLD OUT" (food stock set by the admin). */
+.stock {
+  margin-top: 8px;
+}
