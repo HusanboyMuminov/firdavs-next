@@ -38,6 +38,13 @@ const isPhone = (value: string) => /^\+?[\d\s()-]+$/.test(value) && /^\d{8,15}$/
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * SMS order the server confirmed and saved, sent from the guest's own SMS app
+ * (no SMS provider on the server) — shown as "Your order has been accepted!".
+ * A failed or still-pending delivery is never shown as a success.
+ */
+const receivedBySms = (channel: string | undefined, status: string) => channel !== "telegram" && status === "not_configured";
+
+/**
  * Is this connection the restaurant Wi-Fi? Asked when "Order" is pressed. If the
  * check itself can't be made (offline), the order step opens anyway — the server
  * checks the order again, so nothing slips through.
@@ -435,7 +442,16 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
 
         {phase === "done" && result ? (
           <div className={styles.flow} role="status">
-            {result.sms === "sent" ? (
+            {receivedBySms(result.channel, result.sms) ? (
+              // The server saved the order; the guest's SMS app (already opened) sends it.
+              <>
+                <div className={styles.sentIcon} aria-hidden="true">
+                  <CheckIcon size={30} />
+                </div>
+                <p className={styles.resultTitle}>{t.cart.received}</p>
+                <p className={styles.sentHint}>{t.cart.smsDirectHint(restaurant.phoneDisplay)}</p>
+              </>
+            ) : result.sms === "sent" ? (
               <>
                 <div className={styles.sentIcon} aria-hidden="true">
                   <CheckIcon size={30} />
@@ -807,7 +823,9 @@ function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.
         ? t.cart.historyAccepted
         : e.status === "sent"
           ? t.cart.historySent
-          : t.cart.historySaved;
+          : receivedBySms(e.channel, e.status)
+            ? t.cart.received
+            : t.cart.historySaved;
   return (
     <section className={styles.history} aria-label={t.cart.historyTitle}>
       <h3 className={styles.historyTitle}>{t.cart.historyTitle}</h3>
@@ -819,7 +837,12 @@ function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.
               {formatStamp(e.createdAt, lang, restaurant.timeZone)} · {t.admin.orders.table(e.table)}
               {e.total > 0 ? ` · ${formatPrice(e.total)}${e.unpriced > 0 ? " +" : ""}` : ""}
             </span>
-            <span className={styles.historyStatus} data-status={e.acceptedAt && e.status !== "cancelled" ? "accepted" : e.status}>
+            <span
+              className={styles.historyStatus}
+              data-status={
+                e.acceptedAt && e.status !== "cancelled" ? "accepted" : receivedBySms(e.channel, e.status) ? "sent" : e.status
+              }
+            >
               {label(e)}
             </span>
             {e.items && e.items.length > 0 && (

@@ -97,7 +97,12 @@ export type PushPayload = { title: string; body: string; url: string; tag?: stri
  * Sends one payload per target (in batches). Subscriptions the push service
  * reports as gone (404/410) are removed with `forget`.
  */
-export async function deliver(targets: { target: Target; payload: PushPayload }[], forget: (endpoint: string) => void) {
+export async function deliver(
+  targets: { target: Target; payload: PushPayload }[],
+  forget: (endpoint: string) => void,
+  /** Gives up on a push service that doesn't answer (ms); none = wait as long as it takes. */
+  timeout?: number,
+) {
   const keys = vapid();
   if (!keys) throw new Error("Web Push is not configured");
   webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
@@ -111,7 +116,7 @@ export async function deliver(targets: { target: Target; payload: PushPayload }[
         webpush.sendNotification(
           { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
           JSON.stringify(payload),
-          { TTL: 24 * 60 * 60 },
+          timeout ? { TTL: 24 * 60 * 60, timeout } : { TTL: 24 * 60 * 60 },
         ),
       ),
     );
@@ -146,6 +151,66 @@ export async function sendToSubscribers(message: PushMessage) {
     rows.map((target) => ({ target, payload })),
     removeSubscription,
   );
+}
+
+/* ── Admin broadcast: recipient groups, sent in small parts ─────────────── */
+
+/** guests = everyone who turned notifications on; chat = guests who wrote to us; staff = admin devices. */
+export const PUSH_GROUPS = ["guests", "chat", "staff"] as const;
+export type PushGroup = (typeof PUSH_GROUPS)[number];
+export const isPushGroup = (value: unknown): value is PushGroup =>
+  typeof value === "string" && (PUSH_GROUPS as readonly string[]).includes(value);
+
+const GROUP_SQL: Record<PushGroup, string> = {
+  guests: `push_subscriptions s WHERE 1`,
+  chat: `push_subscriptions s WHERE s.endpoint IN (SELECT endpoint FROM chat_push)`,
+  staff: `admin_push_subscriptions s WHERE 1`,
+};
+
+/** How many devices each group has: in total ("all") and per language. */
+export function pushAudience(): Record<PushGroup, Record<"all" | Locale, number>> {
+  const db = getDb();
+  const counts = {} as Record<PushGroup, Record<"all" | Locale, number>>;
+  for (const group of PUSH_GROUPS) {
+    const rows = db.prepare(`SELECT s.lang AS lang, COUNT(*) AS n FROM ${GROUP_SQL[group]} GROUP BY s.lang`).all() as {
+      lang: string;
+      n: number;
+    }[];
+    const byLang: Record<"all" | Locale, number> = { all: 0, uz: 0, ko: 0, ru: 0, en: 0 };
+    for (const { lang, n } of rows) {
+      byLang.all += n;
+      if (lang in byLang && lang !== "all") byLang[lang as Locale] += n;
+    }
+    counts[group] = byLang;
+  }
+  return counts;
+}
+
+export type BroadcastPart = PushMessage & { group: PushGroup; after: number; limit: number };
+
+/**
+ * Sends to the next `limit` devices of a group, after row `after` (a push
+ * service that doesn't answer within 10 s counts as failed). `next` is where
+ * the following part starts, or null once everyone has been reached; `total`
+ * is the size of the whole group right now.
+ */
+export async function sendBroadcastPart(part: BroadcastPart) {
+  const db = getDb();
+  const filter = `(@lang IS NULL OR s.lang = @lang)`;
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM ${GROUP_SQL[part.group]} AND ${filter}`).get({ lang: part.lang }) as { n: number }).n;
+  const rows = db
+    .prepare(
+      `SELECT s.rowid AS id, s.endpoint, s.p256dh, s.auth FROM ${GROUP_SQL[part.group]} AND ${filter} AND s.rowid > @after
+       ORDER BY s.rowid LIMIT @limit`,
+    )
+    .all({ lang: part.lang, after: part.after, limit: part.limit }) as (Target & { id: number })[];
+  const payload = { title: part.title, body: part.body, url: part.url };
+  const result = await deliver(
+    rows.map(({ endpoint, p256dh, auth }) => ({ target: { endpoint, p256dh, auth }, payload })),
+    part.group === "staff" ? removeAdminSubscription : removeSubscription,
+    10_000,
+  );
+  return { ...result, total, next: rows.length === part.limit ? rows[rows.length - 1].id : null };
 }
 
 export const pushReady = (): boolean => vapid() !== null;

@@ -1406,89 +1406,226 @@ function AlertsCard({ t, lang }: { t: UI; lang: Locale }) {
   );
 }
 
+/* Recipient groups (who) and languages (which subscribers of the group). */
+const PUSH_GROUPS = ["guests", "chat", "staff"] as const;
+type PushGroup = (typeof PUSH_GROUPS)[number];
+type PushAudience = Record<PushGroup, Record<"all" | Locale, number>>;
+const PUSH_LANGS = ["all", "uz", "en", "ko", "ru"] as const;
+
+/** POST with a time limit, so a request that hangs can't keep the button busy. */
+async function postJsonWithin(url: string, body: unknown, ms: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function randomId(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+type SendState = { key: string; sendId: string; after: number; sent: number; failed: number; total: number };
+
 function PushComposer({ stats, lang, t }: { stats: AdminStats; lang: Locale; t: UI }) {
+  const p = t.admin.push;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("/");
-  const [audience, setAudience] = useState<"all" | Locale>("all");
+  const [group, setGroup] = useState<PushGroup>("guests");
+  const [audienceLang, setAudienceLang] = useState<"all" | Locale>("all");
+  const [audience, setAudience] = useState<PushAudience | null>(null);
+  const [audienceTick, setAudienceTick] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
+  const sending = useRef(false); // a second press can't start a second send
+  const resume = useRef<SendState | null>(null); // a send cut off midway: the next press continues it
 
-  const disabledReason = !stats.pushEnabled
-    ? t.admin.push.notConfigured
-    : stats.subscribers === 0
-      ? t.admin.push.noSubscribers
-      : null;
+  // Devices per group and language (fresh after every send: gone subscriptions are removed).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/push", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ audience: PushAudience }>) : null))
+      .then((data) => {
+        if (!cancelled && data) setAudience(data.audience);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [stats.subscribers, audienceTick]);
+
+  const disabledReason = !stats.pushEnabled ? p.notConfigured : null;
+  const recipients = audience ? audience[group][audienceLang] : group === "guests" && audienceLang === "all" ? stats.subscribers : null;
 
   const send = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (busy || disabledReason) return;
+    if (sending.current || disabledReason) return;
+    const cleanTitle = title.trim();
+    const cleanBody = body.trim();
+    if (!cleanTitle || !cleanBody) {
+      setResult({ tone: "error", text: p.required });
+      return;
+    }
+    if (recipients === 0) {
+      setResult({ tone: "error", text: p.noRecipients });
+      return;
+    }
+    sending.current = true;
     setBusy(true);
     setResult(null);
+    // The same message to the same recipients after a cut-off: only those not reached yet.
+    const key = JSON.stringify([cleanTitle, cleanBody, url, group, audienceLang]);
+    const state: SendState =
+      resume.current?.key === key
+        ? resume.current
+        : { key, sendId: randomId(), after: 0, sent: 0, failed: 0, total: recipients ?? 0 };
+    const fresh = state.after === 0;
+    resume.current = null;
+    setProgress({ done: state.sent + state.failed, total: state.total });
     try {
-      const response = await postJson("/api/admin/push", { title, body, url, lang: audience });
-      if (!response.ok) throw new Error(String(response.status));
-      const data = (await response.json()) as { total: number; sent: number };
-      setResult({ ok: true, text: t.admin.push.sent(data.sent, data.total) });
+      for (;;) {
+        // A lost reply is asked again with the same part id: the server never sends a part twice.
+        let response: Response | null = null;
+        for (let attempt = 0; attempt < 3 && !response; attempt++) {
+          try {
+            response = await postJsonWithin(
+              "/api/admin/push",
+              { title: cleanTitle, body: cleanBody, url, lang: audienceLang, group, sendId: state.sendId, after: state.after },
+              30_000,
+            );
+          } catch {
+            if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+        }
+        if (!response) throw new Error("network");
+        if (!response.ok) throw new Error(String(response.status));
+        const data = (await response.json()) as { total: number; sent: number; failed: number; next: number | null };
+        if (fresh && state.after === 0) state.total = data.total;
+        state.sent += data.sent;
+        state.failed += data.failed;
+        state.total = Math.max(state.total, state.sent + state.failed);
+        setProgress({ done: state.sent + state.failed, total: state.total });
+        if (data.next === null) break;
+        state.after = data.next;
+      }
+      setResult(
+        state.failed > 0
+          ? { tone: "warn", text: p.partial(state.sent, state.total) }
+          : { tone: "ok", text: p.sent(state.sent, state.total) },
+      );
       setTitle("");
       setBody("");
-    } catch {
-      setResult({ ok: false, text: t.admin.push.failed });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      if (code === "401") {
+        setResult({ tone: "error", text: p.expired });
+      } else {
+        resume.current = state; // pressing Send again continues with the rest only
+        const reached = state.sent + state.failed;
+        setResult({
+          tone: "error",
+          text: reached > 0 ? p.stopped(state.sent, state.total) : code === "network" ? t.cart.offline : p.failed,
+        });
+      }
     } finally {
+      sending.current = false;
       setBusy(false);
+      setProgress(null);
+      setAudienceTick((n) => n + 1);
     }
   };
 
+  const off = !!disabledReason || busy;
   return (
     <section className={`${styles.card} ${styles.wide}`}>
       <h2 className={styles.cardTitle}>
         <BellIcon size={19} />
-        {t.admin.push.title}
-        <span className={styles.cardMeta}>{t.admin.push.subscribers(stats.subscribers)}</span>
+        {p.title}
+        <span className={styles.cardMeta}>{p.subscribers(stats.subscribers)}</span>
       </h2>
-      {disabledReason && <p className={styles.muted}>{disabledReason}</p>}
-      <form className={styles.pushForm} onSubmit={send}>
+      {disabledReason ? (
+        <p className={styles.muted}>{disabledReason}</p>
+      ) : (
+        stats.subscribers === 0 && <p className={styles.muted}>{p.noSubscribers}</p>
+      )}
+      <form className={styles.pushForm} onSubmit={send} noValidate>
         <label className={styles.field}>
-          <span>{t.admin.push.heading}</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required disabled={!!disabledReason} />
+          <span>{p.heading}</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} disabled={off} />
         </label>
         <label className={styles.field}>
-          <span>{t.admin.push.message}</span>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} rows={3} required disabled={!!disabledReason} />
+          <span>{p.message}</span>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={240} rows={3} disabled={off} />
         </label>
-        <div className={styles.fieldRow}>
-          <label className={styles.field}>
-            <span>{t.admin.push.opens}</span>
-            <select value={url} onChange={(e) => setUrl(e.target.value)} disabled={!!disabledReason}>
-              {SCREEN_PATHS.map((path) => (
-                <option key={path} value={path}>
-                  {screenLabel(path, t, lang)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span>{t.admin.push.audience}</span>
-            <select
-              value={audience}
-              onChange={(e) => setAudience(isLocale(e.target.value) ? e.target.value : "all")}
-              disabled={!!disabledReason}
-            >
-              <option value="all">{t.admin.push.everyone}</option>
-              {locales.map((l) => (
-                <option key={l} value={l}>
-                  {localeNames[l]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <button type="submit" className={styles.primaryBtn} disabled={busy || !!disabledReason || !title.trim() || !body.trim()}>
+        <fieldset className={styles.pushChoice} disabled={off}>
+          <legend>{p.audience}</legend>
+          <div className={styles.pushGroups}>
+            {PUSH_GROUPS.map((g) => (
+              <label key={g} className={styles.pushGroup} data-active={group === g || undefined}>
+                <input type="radio" name="push-group" value={g} checked={group === g} onChange={() => setGroup(g)} />
+                <span className={styles.pushGroupText}>
+                  <strong>{p.groups[g].name}</strong>
+                  <small>{p.groups[g].hint}</small>
+                </span>
+                <span className={styles.pushGroupCount}>{audience ? audience[g][audienceLang] : "…"}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className={styles.pushChoice} disabled={off}>
+          <legend>{p.language}</legend>
+          <div className={styles.pushLangs}>
+            {PUSH_LANGS.map((l) => (
+              <label key={l} className={styles.pushLang} data-active={audienceLang === l || undefined}>
+                <input type="radio" name="push-lang" value={l} checked={audienceLang === l} onChange={() => setAudienceLang(l)} />
+                {l === "all" ? p.everyone : localeNames[l]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className={styles.field}>
+          <span>{p.opens}</span>
+          <select value={url} onChange={(e) => setUrl(e.target.value)} disabled={off}>
+            {SCREEN_PATHS.map((path) => (
+              <option key={path} value={path}>
+                {screenLabel(path, t, lang)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!disabledReason && recipients !== null && (
+          <p className={recipients === 0 ? styles.formError : styles.pushSummary}>
+            {recipients === 0 ? p.noRecipients : p.recipients(recipients)}
+          </p>
+        )}
+        <button
+          type="submit"
+          className={styles.primaryBtn}
+          disabled={off || recipients === 0}
+          aria-busy={busy || undefined}
+        >
           <SendIcon size={18} />
-          {busy ? t.admin.push.sending : t.admin.push.send}
+          {busy ? (progress && progress.total > 0 ? p.progress(progress.done, progress.total) : p.sending) : p.send}
         </button>
+        {progress && progress.total > 0 && (
+          <progress className={styles.pushProgress} max={progress.total} value={progress.done} />
+        )}
         {result && (
-          <p className={result.ok ? styles.formOk : styles.formError} role="status">
+          <p
+            className={result.tone === "ok" ? styles.formOk : result.tone === "warn" ? styles.formWarn : styles.formError}
+            role={result.tone === "error" ? "alert" : "status"}
+          >
             {result.text}
           </p>
         )}
