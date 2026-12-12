@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type TouchEvent } from "react";
-import { gallery } from "@/data/gallery";
+import { gallery as builtIn, uploadedToItem, type GalleryItem, type UploadedMedia } from "@/data/gallery";
 import { isOverlayEntry, pushOverlay } from "@/lib/history";
 import { useApp } from "./AppContext";
 import { ArrowIcon, CloseIcon, PlayIcon } from "./icons";
@@ -12,9 +12,26 @@ import styles from "./GalleryView.module.css";
 export function GalleryView() {
   const { t } = useApp();
   const [index, setIndex] = useState<number | null>(null);
+  // Uploads from the admin panel come first; built-in photos an admin removed are left out.
+  const [gallery, setGallery] = useState<GalleryItem[]>(builtIn);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchX = useRef<number | null>(null);
   const item = index === null ? null : gallery[index];
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/gallery", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ uploads: UploadedMedia[]; hidden: string[] }>) : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const hidden = new Set(data.hidden);
+        setGallery([...data.uploads.map(uploadedToItem), ...builtIn.filter((g) => !hidden.has(g.id))]);
+      })
+      .catch(() => {}); // offline: the built-in photos still show
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Mirror the open state onto the native <dialog>.
   useEffect(() => {
@@ -66,16 +83,22 @@ export function GalleryView() {
     <div className={styles.gallery}>
       <ul className={styles.grid}>
         {gallery.map((g, i) => (
-          <li key={i}>
-            <button type="button" className={styles.tile} onClick={() => open(i)} aria-label={g.caption}>
+          <li key={g.id}>
+            <button type="button" className={styles.tile} onClick={() => open(i)} aria-label={g.caption || t.nav.gallery}>
               {g.kind === "photo" ? (
-                <Image
-                  src={g.src}
-                  alt=""
-                  placeholder="blur"
-                  sizes="(max-width: 520px) 50vw, 180px"
-                  className={styles.thumb}
-                />
+                typeof g.src === "string" ? (
+                  // Uploaded photo: already resized on the server (640 px thumbnail).
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={g.thumb ?? g.src} alt="" loading="lazy" decoding="async" className={styles.thumb} />
+                ) : (
+                  <Image
+                    src={g.src}
+                    alt=""
+                    placeholder="blur"
+                    sizes="(max-width: 520px) 50vw, 180px"
+                    className={styles.thumb}
+                  />
+                )
               ) : (
                 <>
                   <video src={`${g.src}#t=0.1`} poster={g.poster} muted playsInline preload="metadata" className={styles.thumb} />
@@ -84,7 +107,7 @@ export function GalleryView() {
                   </span>
                 </>
               )}
-              <span className={styles.label}>{g.caption}</span>
+              {g.caption && <span className={styles.label}>{g.caption}</span>}
             </button>
           </li>
         ))}
@@ -110,12 +133,18 @@ export function GalleryView() {
           <>
             <figure className={styles.stage} onClick={(e) => e.target === e.currentTarget && close()}>
               {item.kind === "photo" ? (
-                <Image key={index} src={item.src} alt={item.caption} sizes="100vw" className={styles.full} />
+                typeof item.src === "string" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={item.id} src={item.src} alt={item.caption} decoding="async" className={styles.full} />
+                ) : (
+                  <Image key={item.id} src={item.src} alt={item.caption} sizes="100vw" className={styles.full} />
+                )
               ) : (
-                <video key={index} src={item.src} poster={item.poster} controls autoPlay playsInline className={styles.full} />
+                <video key={item.id} src={item.src} poster={item.poster} controls autoPlay playsInline className={styles.full} />
               )}
               <figcaption className={styles.caption}>
-                {item.caption} · {index + 1} / {gallery.length}
+                {item.caption ? `${item.caption} · ` : ""}
+                {index + 1} / {gallery.length}
               </figcaption>
             </figure>
             <button type="button" className={styles.close} onClick={close} aria-label={t.close}>

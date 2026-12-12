@@ -34,8 +34,12 @@ export const restaurant = {
 
   /** Telegram username without "@" (opens https://t.me/<username>). `null` hides the button. */
   telegram: "Firdavs_restaurant1" as string | null,
+  /** Second Telegram account (from the restaurant's QR codes). */
+  telegramChannel: "firdavsrestourant" as string | null,
   /** Instagram usernames without "@" (each opens https://instagram.com/<username>). */
   instagram: ["firdavs_restaurant_1", "firdavs_market"] as string[],
+  /** TikTok username without "@" (opens https://www.tiktok.com/@<username>). */
+  tiktok: "firdavs_jeonju" as string | null,
   /**
    * WhatsApp number, digits only in international format (opens https://wa.me/<number>).
    * Uses the restaurant phone; change it if WhatsApp runs on another number, `null` hides the button.
@@ -80,6 +84,7 @@ export function contactUrls() {
     sms: `sms:${restaurant.phoneE164}`,
     telegram: restaurant.telegram ? `https://t.me/${restaurant.telegram}` : null,
     whatsapp: restaurant.whatsapp ? `https://wa.me/${restaurant.whatsapp}` : null,
+    tiktok: restaurant.tiktok ? `https://www.tiktok.com/@${restaurant.tiktok}` : null,
     instagram: restaurant.instagram.map((user) => ({
       user,
       url: `https://instagram.com/${user}`,

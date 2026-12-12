@@ -15,12 +15,12 @@ import choy from "@/assets/menu/choy.jpg";
 import chuchvara from "@/assets/menu/chuchvara.jpg";
 import dena from "@/assets/menu/dena.jpg";
 import dinay from "@/assets/menu/dinay.jpg";
-import dolma from "@/assets/menu/dolma.jpg";
 import duxovkaNon from "@/assets/menu/duxovka-non.jpg";
 import duxovkaSomsaMol from "@/assets/menu/duxovka-somsa-mol.jpg";
 import duxovkaSomsaTovuq from "@/assets/menu/duxovka-somsa-tovuq.jpg";
 import dyushesBuratino from "@/assets/menu/dyushes-buratino.jpg";
 import flavis from "@/assets/menu/flavis.jpg";
+import galubsiy from "@/assets/menu/galubsiy.jpg";
 import gazliIchimlik from "@/assets/menu/gazli-ichimlik.jpg";
 import ilikShorva from "@/assets/menu/ilik-shorva.jpg";
 import jiz from "@/assets/menu/jiz.jpg";
@@ -114,7 +114,6 @@ export const photos = {
   },
   beshbarmoq: {
     src: beshbarmoq,
-    credit: { author: "NataAllice", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:%D0%91%D0%B5%D1%88%D0%B1%D0%B0%D1%80%D0%BC%D0%B0%D0%BA_-_%D0%BA%D0%B0%D0%B7%D0%B0%D1%85%D1%81%D0%BA%D0%BE%D0%B5_%D0%BD%D0%B0%D1%86%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5_%D0%B1%D0%BB%D1%8E%D0%B4%D0%BE.jpg" },
   },
   bifshteks: {
     src: bifshteks,
@@ -147,10 +146,6 @@ export const photos = {
     src: dinay,
     credit: { author: "Shixart1985", license: "CC BY 2.0", source: "https://commons.wikimedia.org/wiki/File:Person_pours_water_from_a_bottle_into_a_glass_in_a_kitchen.jpg" },
   },
-  dolma: {
-    src: dolma,
-    credit: { author: "Tess Mattew", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:2025.09.02_Stuffed_Peppers_Paprika_in_Belarus_by_Dina_Panayotis.jpg" },
-  },
   duxovkaNon: {
     src: duxovkaNon,
     credit: { author: "Abdullaev", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:Pitir_nan.JPG" },
@@ -170,6 +165,10 @@ export const photos = {
   flavis: {
     src: flavis,
     credit: { author: "Ubcule", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Raspberryade.jpg" },
+  },
+  galubsiy: {
+    src: galubsiy,
+    credit: { author: "Kagor", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Golubtci_025.jpg" },
   },
   gazliIchimlik: {
     src: gazliIchimlik,
@@ -200,11 +199,10 @@ export const photos = {
   },
   limonChoy: {
     src: limonChoy,
-    credit: { author: "mincus", license: "CC BY-SA 2.0", source: "https://www.flickr.com/photos/79708992@N00/25328076" },
+    credit: { author: "Compassfoodie", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Aromatic_Bengali_Lemon_Tea_(Lebu_Cha).jpg" },
   },
   manti: {
     src: manti,
-    credit: { author: "Sterilgutassistentin", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Manti_20100213_011.JPG" },
   },
   mastava: {
     src: mastava,
@@ -232,7 +230,6 @@ export const photos = {
   },
   namanganOshi: {
     src: namanganOshi,
-    credit: { author: "Mizu basyo", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Polu.jpg" },
   },
   napoleon: {
     src: napoleon,
@@ -345,7 +342,7 @@ export const photos = {
     credit: { author: "К.Артём.1", license: "CC BY-SA 4.0", source: "https://commons.wikimedia.org/wiki/File:Laghman,_Novosibirsk_01.jpg" },
   },
   // The restaurant's own photos (no credit needed): xonim, ilikShorva, qovurdoq, shorva, bifshteks,
-  // qozonKabob, tabaka.
+  // qozonKabob, tabaka, namanganOshi, manti, beshbarmoq.
   xonim: {
     src: xonim,
   },

@@ -4,7 +4,17 @@ import { formatPrice } from "@/lib/format";
 import { clientIp, createRateLimiter, errorResponse, isSameOrigin, json, readJson } from "@/server/http";
 import { notifyAdmins } from "@/server/notify";
 import { orderIpAllowed } from "@/server/order-access";
-import { cancelOrder, createOrder, deliverOrder, isTableNumber, orderExists, orderText, parseItems } from "@/server/orders";
+import {
+  cancelOrder,
+  createOrder,
+  deliverOrder,
+  isTableNumber,
+  orderExists,
+  orderText,
+  parseItems,
+  parsePhone,
+  purgeExpiredContacts,
+} from "@/server/orders";
 
 // Per IP (guests on the restaurant Wi-Fi share one); repeated presses of one order don't count twice.
 const limiter = createRateLimiter(20, 10 * 60_000);
@@ -12,9 +22,9 @@ const cancelLimiter = createRateLimiter(30, 10 * 60_000);
 const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 /**
- * Places a table order: { requestId, table, lang, channel: "sms" | "telegram", items: [{ id, qty }] }.
- * Stored first, then sent to the kitchen by SMS or the Telegram bot. The response says honestly
- * whether it went out: "sent" | "failed" | "not_configured".
+ * Places a table order: { requestId, table, lang, channel: "sms" | "telegram", phone?, items: [{ id, qty }] }.
+ * Stored first (with its daily number #N), then sent to the kitchen by SMS or the Telegram bot.
+ * The response says honestly whether it went out: "sent" | "failed" | "not_configured".
  */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return errorResponse(403, "forbidden");
@@ -24,6 +34,7 @@ export async function POST(request: NextRequest) {
   const lang = body?.lang;
   const lines = parseItems(body?.items);
   const channel: unknown = body?.channel ?? "sms"; // the guest's choice: "sms" | "telegram"
+  const phone = parsePhone(body?.phone); // optional; kept 2 hours
   if (
     typeof requestId !== "string" ||
     !REQUEST_ID.test(requestId) ||
@@ -33,25 +44,36 @@ export async function POST(request: NextRequest) {
   ) {
     return errorResponse(400, "invalid_request");
   }
+  if (phone === undefined) return errorResponse(400, "invalid_phone");
   if (!isTableNumber(table)) return errorResponse(400, "invalid_table"); // tables 1–14 only
   // Ordering only from the restaurant Wi-Fi (checked here on the server; browsing is never restricted).
   if (!orderIpAllowed(request)) return errorResponse(403, "wifi_required");
 
   try {
+    purgeExpiredContacts();
     if (!orderExists(requestId) && !limiter.take(clientIp(request))) return errorResponse(429, "rate_limited");
-    const { order, duplicate } = createOrder({ requestId, table, lines, lang, channel });
+    const { order, duplicate } = createOrder({ requestId, table, lines, lang, channel, phone });
     if (order.smsStatus === "cancelled") return errorResponse(409, "cancelled"); // never sent again
     let sms = order.smsStatus;
     if (!duplicate || sms === "failed") {
       sms = await deliverOrder(order);
       if (!duplicate) {
         const items = order.lines.reduce((n, l) => n + l.qty, 0);
-        after(() => notifyAdmins({ kind: "order", id: order.id, table: order.table, items, total: formatPrice(order.total) }));
+        after(() =>
+          notifyAdmins({ kind: "order", id: order.id, number: order.number, table: order.table, items, total: formatPrice(order.total) }),
+        );
       }
     }
     return json(
       {
-        order: { id: order.id, table: order.table, total: order.total, unpriced: order.unpriced, createdAt: order.createdAt },
+        order: {
+          id: order.id,
+          number: order.number,
+          table: order.table,
+          total: order.total,
+          unpriced: order.unpriced,
+          createdAt: order.createdAt,
+        },
         channel: order.channel,
         sms, // delivery status of the chosen channel
         text: orderText(order),
@@ -79,8 +101,8 @@ export async function DELETE(request: NextRequest) {
     if (result === "not_found") return errorResponse(404, "not_found");
     if (result === "not_cancellable") return errorResponse(409, "not_cancellable");
     const { order, changed } = result;
-    if (changed) after(() => notifyAdmins({ kind: "cancel", id: order.id, table: order.table }));
-    return json({ order: { id: order.id }, cancelled: true });
+    if (changed) after(() => notifyAdmins({ kind: "cancel", id: order.id, number: order.number, table: order.table }));
+    return json({ order: { id: order.id, number: order.number }, cancelled: true });
   } catch (error) {
     console.error("[api/orders]", error);
     return errorResponse(503, "unavailable");

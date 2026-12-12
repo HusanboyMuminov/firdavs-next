@@ -1,7 +1,8 @@
 "use client";
 
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import { useState } from "react";
+import { preload } from "react-dom";
 import type { Photo } from "@/data/photos";
 import { StarMark } from "./Ornament";
 import styles from "./DishImage.module.css";
@@ -15,6 +16,32 @@ type Props = {
   highPriority?: boolean;
   className?: string;
 };
+
+/** `sizes` of the photo in the dish sheet (shared with the preloader below). */
+export const SHEET_IMAGE_SIZES = "(max-width: 520px) 100vw, 520px";
+
+const preloaded = new Set<string>();
+
+/**
+ * Starts loading a dish's sheet photo as soon as a finger touches (or a mouse
+ * hovers) its card — the same URL the sheet will use, so the photo is usually
+ * already there when the sheet opens. No API request is involved.
+ */
+export function preloadDishPhoto(photo?: Photo) {
+  if (!photo || preloaded.has(photo.src.src)) return;
+  preloaded.add(photo.src.src);
+  try {
+    const { props } = getImageProps({ src: photo.src, alt: "", fill: true, sizes: SHEET_IMAGE_SIZES });
+    preload(props.src, {
+      as: "image",
+      imageSrcSet: props.srcSet,
+      imageSizes: props.sizes,
+      fetchPriority: "high",
+    });
+  } catch {
+    // preloading is only an optimisation
+  }
+}
 
 /**
  * Dish photo with a graceful fallback: dishes without a photo — or a photo
@@ -35,6 +62,9 @@ export function DishImage({
     <div className={className ? `${styles.frame} ${className}` : styles.frame}>
       {showPhoto ? (
         <Image
+          // A new <img> for every photo: reusing one would keep showing the
+          // previous dish's picture until the next one has loaded.
+          key={photo.src.src}
           src={photo.src}
           alt={alt}
           fill

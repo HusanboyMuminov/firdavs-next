@@ -22,9 +22,19 @@ const nextConfig: NextConfig = {
   },
   // Native / Node-only server libraries (better-sqlite3 is external by default).
   serverExternalPackages: ["web-push"],
+  // Memory: the server was restarted for exceeding its memory limit. The image
+  // optimiser was the heaviest part — encoding every photo to AVIF (the most
+  // memory-hungry format) at full parallelism. Serve WebP only, optimise one
+  // image at a time, refuse absurdly large sources, and keep the in-memory page
+  // cache small (pages are prerendered files on disk anyway).
+  cacheMaxMemorySize: 16 * 1024 * 1024,
+  experimental: {
+    imgOptConcurrency: 1,
+    imgOptMaxInputPixels: 40_000_000,
+  },
   images: {
     qualities: [75],
-    formats: ["image/avif", "image/webp"],
+    formats: ["image/webp"],
   },
   async headers() {
     return [

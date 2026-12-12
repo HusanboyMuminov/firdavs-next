@@ -5,8 +5,9 @@ import path from "node:path";
 
 /**
  * SQLite database (file path from DATABASE_PATH). Stores anonymous usage
- * analytics, admin sessions, push subscriptions, guests' private messages and
- * table orders — no names, phone numbers or IP addresses.
+ * analytics, admin devices, push subscriptions, guests' private messages,
+ * table orders and the gallery list — no names or guest IP addresses. A phone
+ * number a guest adds to an order is deleted automatically after 2 hours.
  * Needs a persistent disk (any Node.js host / Docker volume).
  */
 
@@ -80,9 +81,55 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at INTEGER NOT NULL,
   sms_status TEXT NOT NULL,  -- delivery status of the chosen channel (SMS or Telegram)
   sms_error  TEXT,
-  channel    TEXT NOT NULL DEFAULT 'sms'  -- 'sms' | 'telegram' (the guest's choice)
+  channel    TEXT NOT NULL DEFAULT 'sms',  -- 'sms' | 'telegram' (the guest's choice)
+  day        TEXT,     -- Korean calendar day (YYYY-MM-DD) …
+  day_seq    INTEGER   -- … and the order's number within that day (shown as #N, never changes)
 );
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);
+
+-- Phone number a guest left with an order: kept 2 hours, then deleted (the order itself stays).
+CREATE TABLE IF NOT EXISTS order_contacts (
+  order_id   INTEGER PRIMARY KEY,
+  phone      TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS order_contacts_expires ON order_contacts(expires_at);
+
+-- Restaurant Wi-Fi networks allowed to order, added by an admin from inside the restaurant
+-- (an IPv4 address, or an IPv6 /64 — phones on IPv6 Wi-Fi don't use the router's IPv4).
+CREATE TABLE IF NOT EXISTS allowed_networks (
+  cidr       TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
+
+-- Admin devices (at most 5). Each signs in with the password and gets its own token;
+-- only the token's hash is stored.
+CREATE TABLE IF NOT EXISTS admin_devices (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  token_hash TEXT NOT NULL UNIQUE,
+  label      TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+-- Photos and videos uploaded to the gallery by an admin (files live in MEDIA_DIR).
+CREATE TABLE IF NOT EXISTS gallery_media (
+  id         TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,     -- 'photo' | 'video'
+  file       TEXT NOT NULL,
+  thumb      TEXT,
+  mime       TEXT NOT NULL,
+  size       INTEGER NOT NULL,
+  width      INTEGER,
+  height     INTEGER,
+  caption    TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+-- Built-in gallery photos an admin removed from the gallery.
+CREATE TABLE IF NOT EXISTS gallery_hidden (
+  item_id TEXT PRIMARY KEY
+);
 
 -- The admin's devices that get alerts (new guests, orders, messages).
 CREATE TABLE IF NOT EXISTS admin_push_subscriptions (
@@ -107,12 +154,40 @@ type GlobalWithDb = typeof globalThis & { __firdavsDb?: Database.Database };
 // a connection reused across dev hot reloads (every statement is IF NOT EXISTS).
 let schemaApplied = false;
 
+const kstDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+/** Korean calendar day of a timestamp, "YYYY-MM-DD" (order numbers restart every day). */
+export const kstDay = (ms: number) => kstDayFormat.format(ms);
+
 /** Columns added after a table was first created (CREATE TABLE IF NOT EXISTS won't add them). */
 function migrate(db: Database.Database) {
   const columns = db.prepare("PRAGMA table_info(orders)").all() as { name: string }[];
   if (!columns.some((c) => c.name === "channel")) {
     db.exec("ALTER TABLE orders ADD COLUMN channel TEXT NOT NULL DEFAULT 'sms'");
   }
+  if (!columns.some((c) => c.name === "day")) {
+    db.exec("ALTER TABLE orders ADD COLUMN day TEXT; ALTER TABLE orders ADD COLUMN day_seq INTEGER;");
+  }
+  // Older orders get their daily number once (oldest first); numbers are never reassigned.
+  const missing = db.prepare("SELECT id, created_at FROM orders WHERE day IS NULL ORDER BY id").all() as {
+    id: number;
+    created_at: number;
+  }[];
+  if (missing.length > 0) {
+    const next = db.prepare("SELECT COALESCE(MAX(day_seq), 0) + 1 AS n FROM orders WHERE day = ?");
+    const set = db.prepare("UPDATE orders SET day = ?, day_seq = ? WHERE id = ?");
+    db.transaction(() => {
+      for (const row of missing) {
+        const day = kstDay(row.created_at);
+        set.run(day, (next.get(day) as { n: number }).n, row.id);
+      }
+    })();
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS orders_day_seq ON orders(day, day_seq)");
 }
 
 export function getDb(): Database.Database {

@@ -835,3 +835,146 @@
   color: var(--burgundy);
   background: var(--burgundy-tint);
 }
+
+/* Order: the guest's phone (shown only while it's kept, 2 hours) */
+.orderPhone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.orderPhone a {
+  color: var(--burgundy);
+}
+
+/* Restaurant Wi-Fi / devices lists */
+.netCurrent {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.netCurrent strong[data-ok="true"] {
+  color: var(--green);
+}
+
+.netCurrent strong[data-ok="false"] {
+  color: var(--spicy);
+}
+
+.netList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.netRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--ivory);
+  font-size: 13.5px;
+}
+
+.netRow code {
+  overflow-wrap: anywhere;
+}
+
+.linkBtn {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--spicy);
+  background: transparent;
+}
+
+.linkBtn:disabled {
+  opacity: 0.5;
+}
+
+.devName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.devName small {
+  width: 100%;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* Gallery management */
+.uploadRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.captionInput {
+  flex: 1 1 180px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  font: inherit;
+}
+
+.uploadRow .primaryBtn {
+  cursor: pointer;
+}
+
+.uploadRow .primaryBtn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.mediaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--ivory);
+}
+
+.mediaItem[data-hidden] .mediaThumb {
+  opacity: 0.35;
+}
+
+.mediaThumb {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--line);
+}
+
+.mediaCaption {
+  min-height: 1.2em;
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}

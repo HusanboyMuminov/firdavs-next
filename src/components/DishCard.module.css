@@ -188,3 +188,22 @@
   bottom: 6px;
   z-index: 2;
 }
+
+/* Menu cards: the heart sits on the photo without the white disc. */
+.cardFav,
+.cardFav[data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cardFav {
+  color: #fff;
+}
+
+.cardFav[data-active="true"] {
+  color: #e8264a;
+}
+
+.cardFav svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 1px rgba(0, 0, 0, 0.45));
+}

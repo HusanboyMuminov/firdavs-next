@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { restaurant } from "@/data/restaurant";
 import { orderTotal, useCart, type CartItem } from "@/lib/cart";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
+import { readHistory, readPhone, rememberOrder, rememberPhone, writeHistory, type HistoryEntry } from "@/lib/order-history";
 import { useApp } from "./AppContext";
 import { BagIcon, CheckIcon, CloseIcon, CopyIcon, MessageIcon, MinusIcon, PlusIcon, TelegramIcon, TrashIcon } from "./icons";
 import styles from "./Cart.module.css";
@@ -18,7 +19,7 @@ import styles from "./Cart.module.css";
 type Phase = "cart" | "table" | "done";
 type Channel = "sms" | "telegram";
 type Result = {
-  order: { id: number; table: string; total: number; unpriced: number; createdAt: number };
+  order: { id: number; number: number; table: string; total: number; unpriced: number; createdAt: number };
   channel: Channel;
   /** Delivery status of the chosen channel (SMS or Telegram bot). */
   sms: "sent" | "failed" | "not_configured" | "pending";
@@ -27,6 +28,26 @@ type Result = {
 
 /** Tables 1–14 only: no 0, signs, decimals, letters, leading zeros or empty input. */
 const isTable = (value: string) => /^[1-9]\d?$/.test(value) && Number(value) <= restaurant.tables;
+
+/** Optional phone: 8–15 digits, an optional leading +, spaces/dashes allowed. */
+const isPhone = (value: string) => /^\+?[\d\s()-]+$/.test(value) && /^\d{8,15}$/.test(value.replace(/\D/g, ""));
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Is this connection the restaurant Wi-Fi? Asked when "Order" is pressed. If the
+ * check itself can't be made (offline), the order step opens anyway — the server
+ * checks the order again, so nothing slips through.
+ */
+async function onRestaurantWifi(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/orders/network", { cache: "no-store" });
+    if (!response.ok) return true;
+    return ((await response.json()) as { allowed?: boolean }).allowed !== false;
+  } catch {
+    return true;
+  }
+}
 
 function newRequestId(): string {
   const bytes = new Uint8Array(16);
@@ -100,6 +121,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelledId, setCancelledId] = useState<number | null>(null); // "Order #n was cancelled" notice
+  const [phone, setPhone] = useState(""); // optional, remembered on this device for 2 hours
+  const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 hours
+  const [checking, setChecking] = useState(false); // restaurant Wi-Fi check after "Order"
+  const smsOpened = useRef<string | null>(null); // the order whose SMS app was already opened
   const sending = useRef(false); // blocks a second Confirm (or Cancel) while one is on its way
   const requestId = useRef<string | null>(null); // one per order: a retried Confirm can't order twice
 
@@ -107,6 +132,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
+    if (open) {
+      setHistory(readHistory()); // this device's orders from the last 2 hours
+      setPhone(readPhone()); // empty once its 2 hours are over
+    }
     if (open && phase !== "done") {
       setPhase("cart");
       setError(null);
@@ -114,6 +143,37 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }
   if (items.length === 0 && phase === "table") setPhase("cart");
+
+  const timeFormat = useMemo(
+    () => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: restaurant.timeZone }),
+    [lang],
+  );
+
+  // On open: fresh statuses for this device's recent orders from the server.
+  useEffect(() => {
+    if (!open) return;
+    const saved = readHistory();
+    if (saved.length === 0) return;
+    let cancelled = false;
+    fetch("/api/orders/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestIds: saved.map((e) => e.requestId) }),
+    })
+      .then((r) => (r.ok ? (r.json() as Promise<{ orders: HistoryEntry[] }>) : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        // The server only reports the last 2 hours: anything it no longer knows is dropped.
+        const byId = new Map(data.orders.map((o) => [o.requestId, o]));
+        const next = saved.filter((e) => byId.has(e.requestId)).map((e) => ({ ...e, ...byId.get(e.requestId)! }));
+        writeHistory(next);
+        setHistory(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // Mirror `open` onto the native <dialog>.
   useEffect(() => {
@@ -141,11 +201,19 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
 
   const tableNo = table.trim();
 
-  const toTable = (e: FormEvent<HTMLFormElement>) => {
+  const toTable = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    requestId.current = newRequestId(); // a new order (the cart may have changed)
+    if (checking) return;
     setError(null);
     setCancelledId(null);
+    setChecking(true);
+    const allowed = await onRestaurantWifi();
+    setChecking(false);
+    if (!allowed) {
+      setError(t.cart.wifiOnly);
+      return;
+    }
+    requestId.current = newRequestId(); // a new order (the cart may have changed)
     setPhase("table");
   };
 
@@ -154,6 +222,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (sending.current) return;
     if (!isTable(tableNo)) {
       setError(t.cart.tableInvalid);
+      return;
+    }
+    if (phone.trim() && !isPhone(phone.trim())) {
+      setError(t.cart.phoneInvalid);
       return;
     }
     void placeOrder();
@@ -167,18 +239,26 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     setBusy(true);
     setError(null);
     requestId.current ??= newRequestId();
+    const id = requestId.current;
+    const body = JSON.stringify({
+      requestId: id,
+      table: tableNo,
+      lang,
+      channel,
+      phone: phone.trim() || undefined,
+      items: items.map(({ dish, qty }) => ({ id: dish.id, qty })),
+    });
     try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          requestId: requestId.current,
-          table: tableNo,
-          lang,
-          channel,
-          items: items.map(({ dish, qty }) => ({ id: dish.id, qty })),
-        }),
-      });
+      // A phone with Wi-Fi and mobile data on may send one request over mobile data
+      // (refused: it isn't the restaurant Wi-Fi). Try again a moment later — the same
+      // request id, so a retry can never create a second order.
+      let response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      for (let retry = 0; response.status === 403 && retry < 2; retry++) {
+        const code = ((await response.clone().json().catch(() => ({}))) as { error?: string }).error;
+        if (code !== "wifi_required") break;
+        await wait(1500);
+        response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      }
       if (!response.ok) {
         const code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
         setError(
@@ -186,17 +266,52 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             ? t.cart.tableUnknown
             : code === "wifi_required"
               ? t.cart.wifiOnly
-              : code === "rate_limited"
-                ? t.cart.tooMany
-                : t.cart.failed,
+              : code === "invalid_phone"
+                ? t.cart.phoneInvalid
+                : code === "rate_limited"
+                  ? t.cart.tooMany
+                  : t.cart.failed,
         );
         return;
       }
-      const data = (await response.json()) as Result;
+      let data = (await response.json()) as Result;
+      // "pending": an earlier press of this order is being sent right now (its reply was
+      // lost, e.g. while the phone switched networks). Wait for that outcome instead of
+      // reporting it as not sent — the same request id never sends a second message.
+      for (let attempt = 0; data.sms === "pending" && attempt < 8; attempt++) {
+        await wait(1500);
+        const again = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+        if (!again.ok) break;
+        data = (await again.json()) as Result;
+      }
       setResult(data);
       setCopied(false);
       setPhase("done");
+      rememberPhone(phone.trim());
+      setHistory(
+        rememberOrder({
+          requestId: id,
+          number: data.order.number,
+          table: data.order.table,
+          total: data.order.total,
+          unpriced: data.order.unpriced,
+          createdAt: data.order.createdAt,
+          channel: data.channel,
+          status: data.sms,
+        }),
+      );
       if (data.sms === "sent") clear(); // delivered: the cart is done
+      // Direct SMS: open the phone's SMS app with the order filled in, once per order
+      // (the guest taps Send; a web page can't send an SMS by itself).
+      else if (data.channel === "sms" && data.sms !== "pending" && smsOpened.current !== id) {
+        smsOpened.current = id;
+        // A link click (not a page navigation), so the menu stays open behind the SMS app.
+        const link = document.createElement("a");
+        link.href = smsLink(data.text);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
     } catch {
       setError(t.cart.offline);
     } finally {
@@ -233,7 +348,12 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         setError(t.cart.cancelFailed);
         return;
       }
-      setCancelledId(result.order.id);
+      setCancelledId(result.order.number);
+      setHistory((h) => {
+        const next = h.map((e) => (e.requestId === requestId.current ? { ...e, status: "cancelled" } : e));
+        writeHistory(next);
+        return next;
+      });
       setResult(null);
       requestId.current = null;
       setPhase("cart");
@@ -258,7 +378,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     phase === "table"
       ? t.cart.tableTitle
       : phase === "done" && result
-        ? t.cart.orderNumber(result.order.id)
+        ? `${t.cart.orderNumber(result.order.number)} · ${timeFormat.format(result.order.createdAt)}`
         : t.cart.title;
 
   return (
@@ -305,7 +425,9 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 <p className={styles.resultTitle}>{t.cart.savedTitle}</p>
                 <p className={styles.sentHint}>
                   {result.channel !== "telegram"
-                    ? t.cart.savedHint(restaurant.phoneDisplay)
+                    ? result.sms === "not_configured"
+                      ? t.cart.smsDirectHint(restaurant.phoneDisplay)
+                      : t.cart.savedHint(restaurant.phoneDisplay)
                     : result.sms === "not_configured"
                       ? t.cart.telegramOff
                       : t.cart.savedHintTelegram}
@@ -376,6 +498,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <BagIcon size={34} />
             <p className={styles.emptyTitle}>{t.cart.empty}</p>
             <p className={styles.emptyHint}>{t.cart.emptyHint}</p>
+            <RecentOrders entries={history} timeFormat={timeFormat} />
           </div>
         ) : phase === "cart" ? (
           <form onSubmit={toTable}>
@@ -411,16 +534,22 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 );
               })}
             </ul>
+            {error && (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            )}
             <div className={styles.footer}>
               <TotalRow items={items} />
-              <button type="submit" className={styles.primary}>
-                {t.cart.order}
+              <button type="submit" className={styles.primary} disabled={checking} aria-busy={checking || undefined}>
+                {checking ? t.cart.checkingWifi : t.cart.order}
               </button>
               <button type="button" className={styles.ghost} onClick={clear}>
                 <TrashIcon size={16} />
                 {t.cart.clear}
               </button>
             </div>
+            <RecentOrders entries={history} timeFormat={timeFormat} />
           </form>
         ) : (
           <form className={styles.flow} onSubmit={submit} noValidate>
@@ -442,6 +571,24 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 aria-label={t.cart.tableTitle}
                 aria-invalid={error === t.cart.tableInvalid || error === t.cart.tableUnknown || undefined}
               />
+            </label>
+            <label className={styles.phoneField}>
+              <span className={styles.flowHint}>{t.cart.phoneLabel}</span>
+              <input
+                className={styles.phoneInput}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                maxLength={24}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setError(null);
+                }}
+                placeholder={t.cart.phonePlaceholder}
+                aria-invalid={error === t.cart.phoneInvalid || undefined}
+              />
+              <span className={styles.phoneNote}>{t.cart.phoneNote}</span>
             </label>
             <div className={styles.channels} role="group" aria-labelledby="cart-channel">
               <p id="cart-channel" className={styles.flowHint}>
@@ -504,11 +651,11 @@ export function AddToCartButton({
   className,
 }: {
   dishId: string;
-  variant?: "full" | "icon";
+  variant?: "full" | "icon" | "stepper";
   className?: string;
 }) {
   const { t } = useApp();
-  const { add, qtyOf, ready } = useCart();
+  const { add, changeQty, qtyOf, ready } = useCart();
   const [justAdded, setJustAdded] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -521,6 +668,34 @@ export function AddToCartButton({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setJustAdded(false), 1100);
   };
+
+  // Menu cards: a compact − qty + on the photo ("−" only once the dish is in the
+  // cart; each press is exactly one, and the dish leaves the cart only at 0).
+  if (variant === "stepper") {
+    return (
+      <span className={`${styles.stepper} ${className ?? ""}`}>
+        {qty > 0 && (
+          <>
+            <button type="button" className={styles.stepBtn} aria-label={t.cart.decrease} onClick={() => changeQty(dishId, qty - 1)}>
+              <MinusIcon size={15} />
+            </button>
+            <span className={styles.stepQty} aria-live="polite">
+              {qty > 99 ? "99+" : qty}
+            </span>
+          </>
+        )}
+        <button
+          type="button"
+          className={styles.stepBtn}
+          data-added={justAdded || undefined}
+          aria-label={qty > 0 ? t.cart.addOneMore(qty) : t.cart.add}
+          onClick={onAdd}
+        >
+          {justAdded ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
+        </button>
+      </span>
+    );
+  }
 
   if (variant === "icon") {
     return (
@@ -547,5 +722,32 @@ export function AddToCartButton({
       {justAdded ? t.cart.added : t.cart.add}
       {qty > 0 && !justAdded && <span className={styles.addCount}>{t.cart.inCart(qty)}</span>}
     </button>
+  );
+}
+
+/** This device's orders from the last 2 hours (number, time, table, total, status). */
+function RecentOrders({ entries, timeFormat }: { entries: HistoryEntry[]; timeFormat: Intl.DateTimeFormat }) {
+  const { t } = useApp();
+  if (entries.length === 0) return null;
+  const label = (status: string) =>
+    status === "sent" ? t.cart.historySent : status === "cancelled" ? t.cart.historyCancelled : t.cart.historySaved;
+  return (
+    <section className={styles.history} aria-label={t.cart.historyTitle}>
+      <h3 className={styles.historyTitle}>{t.cart.historyTitle}</h3>
+      <ul className={styles.historyList}>
+        {entries.map((e) => (
+          <li key={e.requestId} className={styles.historyRow}>
+            <span className={styles.historyNo}>#{e.number}</span>
+            <span className={styles.historyMeta}>
+              {timeFormat.format(e.createdAt)} · {t.admin.orders.table(e.table)}
+              {e.unpriced === 0 ? ` · ${formatPrice(e.total)}` : ""}
+            </span>
+            <span className={styles.historyStatus} data-status={e.status}>
+              {label(e.status)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

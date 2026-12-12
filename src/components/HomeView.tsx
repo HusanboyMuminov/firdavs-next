@@ -1,15 +1,32 @@
 "use client";
 
 import Image from "next/image";
+import type { ReactNode } from "react";
 import qrStand from "@/assets/firdavs-qr.jpg";
+import qrInstagramMarket from "@/assets/qr/instagram-firdavs-market.png";
+import qrInstagram from "@/assets/qr/instagram-firdavs-restaurant-1.png";
+import qrTelegram from "@/assets/qr/telegram-firdavs-restaurant1.png";
+import qrTelegramChannel from "@/assets/qr/telegram-firdavsrestourant.png";
+import qrTikTok from "@/assets/qr/tiktok-firdavs-jeonju.png";
+import qrWhatsApp from "@/assets/qr/whatsapp.png";
 import { categories, dishes, dishesByCategory, type Dish } from "@/data/menu";
 import { contactUrls, mapUrls, restaurant } from "@/data/restaurant";
 import { priceLabel } from "@/lib/format";
 import { isPlainClick, useApp } from "./AppContext";
 import { AddToCartButton } from "./Cart";
 import { FavoriteButton, otherNames } from "./DishCard";
-import { DishImage } from "./DishImage";
-import { ArrowIcon, MessageIcon, PhoneIcon, PinIcon, ScooterIcon } from "./icons";
+import { DishImage, preloadDishPhoto } from "./DishImage";
+import {
+  ArrowIcon,
+  InstagramIcon,
+  MessageIcon,
+  PhoneIcon,
+  PinIcon,
+  ScooterIcon,
+  TelegramIcon,
+  TikTokIcon,
+  WhatsAppIcon,
+} from "./icons";
 import { OpenStatus } from "./OpenStatus";
 import { MenuFooter, SectionHeading } from "./Sections";
 import styles from "./HomeView.module.css";
@@ -99,16 +116,71 @@ export function HomeView() {
         <p className={styles.qrSlogan} lang="uz">
           FIRDAVS - ta’m va sifat manzili
         </p>
+        <SocialLinks />
+        <QrCodes />
       </section>
     </div>
+  );
+}
+
+/** The restaurant's official accounts (the same links as in its QR codes). */
+function SocialLinks() {
+  const { t } = useApp();
+  const urls = contactUrls();
+  const links: { href: string; label: string; icon: ReactNode }[] = [];
+  if (urls.telegram) links.push({ href: urls.telegram, label: t.info.telegram, icon: <TelegramIcon size={20} /> });
+  if (urls.instagram[0]) links.push({ href: urls.instagram[0].url, label: t.info.instagram, icon: <InstagramIcon size={20} /> });
+  if (urls.whatsapp) links.push({ href: urls.whatsapp, label: t.info.whatsapp, icon: <WhatsAppIcon size={20} /> });
+  if (urls.tiktok) links.push({ href: urls.tiktok, label: "TikTok", icon: <TikTokIcon size={20} /> });
+  links.push({ href: urls.sms, label: t.info.sms, icon: <MessageIcon size={20} /> });
+  return (
+    <ul className={styles.social}>
+      {links.map((link) => (
+        <li key={link.label}>
+          <a
+            href={link.href}
+            className={styles.socialLink}
+            {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            {link.icon}
+            <span>{link.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The six QR codes, as uploaded (served without re-compression so they stay scannable). */
+const QR_CODES = [
+  { image: qrWhatsApp, href: "https://wa.me/821032382555", label: "WhatsApp +82 10-3238-2555" },
+  { image: qrTelegramChannel, href: "https://t.me/firdavsrestourant", label: "Telegram @firdavsrestourant" },
+  { image: qrTelegram, href: "https://t.me/Firdavs_restaurant1", label: "Telegram @Firdavs_restaurant1" },
+  { image: qrInstagram, href: "https://www.instagram.com/firdavs_restaurant_1", label: "Instagram @firdavs_restaurant_1" },
+  { image: qrInstagramMarket, href: "https://www.instagram.com/firdavs_market", label: "Instagram @firdavs_market" },
+  { image: qrTikTok, href: "https://www.tiktok.com/@firdavs_jeonju", label: "TikTok @firdavs_jeonju" },
+];
+
+function QrCodes() {
+  return (
+    <ul className={styles.qrGrid}>
+      {QR_CODES.map((qr) => (
+        <li key={qr.href}>
+          <a href={qr.href} target="_blank" rel="noopener noreferrer" className={styles.qrCard} aria-label={qr.label}>
+            <Image src={qr.image} alt={qr.label} unoptimized className={styles.qrCode} />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function SignatureCard({ dish }: { dish: Dish }) {
   const { lang, dishHref, openDish } = useApp();
   const [second, third] = otherNames(lang);
+  const warm = () => preloadDishPhoto(dish.photo);
   return (
-    <article className={styles.sig}>
+    <article className={styles.sig} onPointerDown={warm} onMouseEnter={warm} onFocus={warm}>
       <div className={styles.sigMedia}>
         <DishImage photo={dish.photo} alt="" sizes="(max-width: 520px) 70vw, 300px" className={styles.sigImage} />
         <span className={styles.sigAdd}>

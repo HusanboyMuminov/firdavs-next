@@ -340,3 +340,61 @@
 .qrSlogan::after {
   background: linear-gradient(90deg, var(--gold), transparent);
 }
+
+/* Official accounts under the slogan */
+.social {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.socialLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--burgundy);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 16px -12px rgba(74, 13, 24, 0.5);
+}
+
+.socialLink svg {
+  flex-shrink: 0;
+}
+
+/* The six QR codes (2 per row on phones, 3 on wider screens) */
+.qrGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+}
+
+@media (min-width: 480px) {
+  .qrGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.qrCard {
+  display: block;
+  padding: 4px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.qrCode {
+  display: block;
+  width: 100%;
+  height: auto;
+}

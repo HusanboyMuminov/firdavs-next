@@ -25,7 +25,9 @@ host's environment in production. `.env*` files are gitignored (only `.env.examp
 | Variable | Needed for | Notes |
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | `/admin` | At least 8 characters; long and unique. Without it the dashboard stays locked. |
-| `DATABASE_PATH` | analytics, admin sessions, push, guest messages | SQLite file, default `.data/firdavs.sqlite`. Must be on a **persistent disk**. |
+| `ADMIN_PATH` | hiding `/admin` | A secret word (e.g. `boshqaruv-7k2p`): the dashboard then opens only at `/<ADMIN_PATH>`, and `/admin` shows "not found" to browsers that aren't signed in. Optional — the admin APIs are password-protected either way. |
+| `DATABASE_PATH` | orders, analytics, admin devices, push, guest messages, gallery | SQLite file, default `.data/firdavs.sqlite`. Must be on a **persistent disk**. |
+| `MEDIA_DIR` | gallery uploads | Folder for uploaded photos/videos; default `media/` next to the database file. Must be on the same **persistent disk**. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | notifications | Generate once: `npx web-push generate-vapid-keys`. Without them the Notifications card is hidden. |
 | `VAPID_SUBJECT` | notifications | `mailto:` address or `https://` URL push services can contact. |
 | `SITE_URL` | link previews | e.g. `https://menu.example.com` (not needed on Vercel). |
@@ -62,7 +64,8 @@ TypeScript reports any missing translation). Descriptions describe each dish in 
 check them against your kitchen (e.g. lamb vs beef). `tags: ["featured"]` picks the Home carousel.
 Interface text lives in `src/i18n/ui.ts`.
 
-**Photos.** Xonim, Ilik shoʻrva and Qovurdoq use the restaurant's own photos. The others are
+**Photos.** Xonim, Ilik shoʻrva, Qovurdoq, Shoʻrva, Bifshteks, Qozon kabob, Tabaka, Namangan oshi,
+Manti and Beshbarmoq use the restaurant's own photos. The others are
 openly licensed photos from Wikimedia Commons and Flickr (cropped to
 4:3 and resized), not photos of your own dishes — a few show a close relative (tortellini in broth
 for chuchvara, a generic glass for branded drinks; Non (yarimta) is a whole non digitally cut in half).
@@ -70,8 +73,10 @@ Their credits are recorded in `photos.ts` but no longer shown in the app — CC 
 ask for a credit where the photo is used, so replacing them with your own photos is the clean fix.
 A dish without a photo shows the menu's ornament. To use your own photo, overwrite the file in `src/assets/menu/` with the same
 name (4:3, at least 1200×900 looks best) and delete its `credit` in `photos.ts`. Next.js serves
-them as AVIF/WebP in the size each screen needs, lazy-loads them, and a missing image file fails
-the build instead of shipping a broken image.
+them as WebP in the size each screen needs (one image is converted at a time to keep the server's
+memory low), lazy-loads them, and a missing image file fails the build instead of shipping a broken
+image. A dish's large photo starts loading as soon as its card is touched, so the detail sheet opens
+with it.
 
 ## Ordering from the table
 
@@ -81,9 +86,17 @@ Anyone can browse the menu, but **orders are accepted only from the restaurant W
 FIRDAVS Restaurant Wi-Fi." On Render the real client IP comes from Cloudflare's `CF-Connecting-IP`;
 `X-Forwarded-For` is never trusted.
 
+If the Wi-Fi gives phones IPv6 addresses (they then never show the router's IPv4 address) or the
+provider changes the IP, guests on the Wi-Fi would be refused. Fix it in **Admin → Restaurant Wi-Fi**:
+connect an admin phone to the restaurant Wi-Fi with mobile data off and tap **Add this network**
+(IPv4 is saved as is, IPv6 as its /64 network). A phone that briefly sends a request over mobile data
+is retried automatically, and the cart checks the Wi-Fi before the table step, so guests on the
+Wi-Fi don't see false errors and guests on other networks still can't order.
+
 Guests tap **+** on any dish or drink (or "Add to cart" in its detail sheet), adjust quantities in
 the cart (line subtotals and the total update instantly), press **Order**, enter their **table
-number**, choose how to send it — **SMS** or **Telegram Bot** — and press **Confirm**. The order
+number** (and, optionally, their phone number), choose how to send it — **SMS** or **Telegram Bot** —
+and press **Confirm**. The order
 is validated and saved on the server (prices always come from `menu.ts`, never from the browser; one
 order per Confirm, so double taps can't order twice), then sent to the kitchen **by SMS through the
 configured provider** or **posted by the restaurant's Telegram bot to the orders chat** (same text):
@@ -99,8 +112,13 @@ Order #12 · Table 7
 Total: ₩25,000
 ```
 
+**Order numbers** count per day: #1 is the first order after midnight (Korea time), and each
+order's number is fixed when it's saved (the database guarantees no two orders of a day share one).
+The guest sees the number with the time, e.g. "Order #12 · 14:05".
+
 The guest sees "Sent to the kitchen" **only after the SMS provider (or Telegram) accepted the
-message**. If the chosen channel isn't configured (or it fails), they're told so honestly and can send the same text from their own
+message**. If no SMS provider is configured, choosing SMS opens the guest's own SMS app once with
+the order already written (they only tap Send). If the chosen channel fails, they're told so honestly and can send the same text from their own
 phone with one tap (or show the screen to a waiter), or press **Cancel** (Bekor qilish): the order
 is then marked cancelled on the server, can never be sent afterwards, the admin gets an alert, and the
 dishes stay in the cart. A guest who chose **Telegram** is never switched to SMS: if the bot fails they
@@ -108,6 +126,11 @@ can press **Send again** (the same order — a message that already went out is 
 Every order — with its SMS/Telegram status and, for failures, the reason — is listed
 under **Orders** in the admin dashboard. Items whose price depends on the size (Gazli ichimliklar
 ₩2,500 / ₩3,500) or isn't set yet are marked "priced by staff" and kept out of the total.
+
+**Phone number and "My orders" are kept for 2 hours.** The guest's phone number is stored apart
+from the order and deleted by the server 2 hours after the order (checked every 5 minutes). The cart
+also lists the device's orders from the last 2 hours with their status. After that, the phone and
+browser forget both. Orders themselves, without the phone number, stay in the admin dashboard.
 
 **Setting up the Telegram bot** (once): in Telegram, open **@BotFather**, send `/newbot` and copy the
 token into `TELEGRAM_BOT_TOKEN`. Then open your new bot and press **Start** (or add the bot to a staff
@@ -126,14 +149,26 @@ messages are deleted after 6 months.
 
 ## Admin dashboard — `/admin`
 
-Sign in with `ADMIN_PASSWORD` (any language prefix works: `/ko/admin`, `/ru/admin`, …).
+Sign in with `ADMIN_PASSWORD` at `/admin`, or at `/<ADMIN_PATH>` when that's set (any language prefix
+works: `/ko/admin`, `/ru/admin`, …). The panel isn't linked anywhere in the guest menu. Up to **5
+devices** can be signed in at once, each with its own sign-in; a sixth is refused until one signs out
+or is removed under **Devices**.
 
 - **Active now** — devices with the menu open, updated live. Every open menu sends a small
   heartbeat every 15 s; a device that stops (tab closed or hidden) drops out at once, or after
   45 s at the latest. The dashboard refreshes every 5 s while it's visible.
 - Visits (today / 7 days / all time), page views, a 14-day chart (with a table view), languages,
   most opened dishes and screens, and recent activity.
-- **Orders** — every table order with its items, total and whether the kitchen SMS went out.
+- **Orders** — every table order with its daily number, time, items, total, whether the kitchen
+  SMS went out, and the guest's phone number (shown only for 2 hours).
+- **Restaurant Wi-Fi** — the networks orders are accepted from; **Add this network** saves the
+  network this device is on (see "Ordering from the table").
+- **Gallery** — upload photos (JPEG/PNG/WebP, up to 15 MB) and videos (MP4/MOV/WebM, up to 60 MB)
+  from any network, with an optional caption; view and delete them, and hide or show the built-in
+  photos. Uploads are streamed to disk and photos are resized once (1600 px + a 640 px thumbnail),
+  so a large file doesn't take up the server's memory.
+- **Devices** — the signed-in devices (e.g. "iPhone · Safari") and when each was last active; remove
+  one to sign it out at once.
 - **Guest messages** — every conversation (newest first, with its language and unread count);
   open one to read it and reply.
 - **Alerts on this device** — push notifications to the admin's phone/computer for a new guest's
@@ -143,7 +178,8 @@ Sign in with `ADMIN_PASSWORD` (any language prefix works: `/ko/admin`, `/ru/admi
 
 Privacy: statistics are anonymous. The browser keeps a random id (no name, phone, e-mail, IP
 address or device details are stored); the server keeps screens, dish ids and languages. Login
-attempts are rate-limited; sessions are HttpOnly, SameSite=Strict cookies that expire after 12 h.
+attempts are rate-limited. Each device gets a random token in an HttpOnly, SameSite=Strict cookie
+(only its hash is stored), valid for 30 days; **Sign out** or removing the device revokes it at once.
 
 ## Notifications (Web Push)
 
@@ -177,10 +213,15 @@ development scripts for anything but `localhost` and the page doesn't respond to
 
 ## Deploying
 
-- Needs a **Node.js server with a persistent disk** for the SQLite file (a VPS, Railway/Render/Fly
-  with a volume, …): `npm run build && npm start`. Serverless hosts such as Vercel have no
-  persistent filesystem — the menu would work there, but statistics, admin sessions, push
-  subscriptions and guest messages would not survive.
+- Needs a **Node.js server with a persistent disk** for the SQLite file and the gallery uploads (a
+  VPS, Railway/Render/Fly with a volume, …): `npm run build && npm start`. Serverless hosts such as
+  Vercel have no persistent filesystem — the menu would work there, but orders, statistics, admin
+  devices, push subscriptions, guest messages and uploads would not survive.
+- Start it with **`npm start`** (on Render: Start Command `npm start`). It caps Node's heap at
+  320 MB (`NODE_OPTIONS=--max-old-space-size=320`), so the server collects garbage before reaching a
+  512 MB instance's limit. If you start it differently, set `NODE_OPTIONS` yourself. With these
+  settings, a burst of 222 image requests peaked at about 250 MB, against about 530 MB with the
+  earlier AVIF settings.
 - Run a **single** server process (SQLite and the in-memory login rate limit are per process).
 - Serve it over **HTTPS** (required for notifications and secure cookies).
 - Set `SITE_URL` so link previews in KakaoTalk / Telegram / Instagram point to the right domain.

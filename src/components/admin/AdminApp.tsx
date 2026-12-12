@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { gallery as builtInGallery } from "@/data/gallery";
 import { categories, dishById } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
 import { LOCALE_COOKIE, isLocale, localeLabels, localeNames, locales, type Locale } from "@/i18n/config";
@@ -9,7 +10,7 @@ import { formatPrice } from "@/lib/format";
 import { formatAgo } from "@/lib/intl";
 import { ADMIN_PUSH, disablePush, enablePush, readPushStatus, updatePushLanguage, type PushStatus } from "@/lib/push-client";
 import type { Stats } from "@/server/analytics";
-import { ActivityIcon, ArrowIcon, BagIcon, BellIcon, LogoutIcon, MessageIcon, SendIcon } from "../icons";
+import { ActivityIcon, ArrowIcon, BagIcon, BellIcon, GalleryIcon, LogoutIcon, MessageIcon, PhoneIcon, SendIcon, WifiIcon } from "../icons";
 import { LanguagePicker } from "../LanguageSwitcher";
 import { StarMark } from "../Ornament";
 import { DailyChart, RankedBars } from "./AdminCharts";
@@ -198,7 +199,15 @@ function LoginForm({ t, onSuccess, onUnconfigured }: { t: UI; onSuccess: () => v
           return;
         }
       }
-      setError(response.status === 401 ? t.admin.wrongPassword : response.status === 429 ? t.admin.tooMany : t.notify.error);
+      setError(
+        response.status === 401
+          ? t.admin.wrongPassword
+          : response.status === 429
+            ? t.admin.tooMany
+            : response.status === 403
+              ? t.admin.deviceLimit
+              : t.notify.error,
+      );
     } catch {
       setError(t.notify.error);
     } finally {
@@ -309,9 +318,15 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
 
       <OrdersPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
 
+      <NetworkCard t={t} />
+
       <MessagesPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
 
       <AlertsCard t={t} lang={lang} />
+
+      <GalleryCard t={t} />
+
+      <DevicesCard t={t} lang={lang} now={stats.generatedAt} />
 
       <Card title={t.admin.daily} wide>
         <DailyChart days={stats.daily} lang={lang} t={t} />
@@ -592,6 +607,8 @@ type AdminOrder = {
   channel: "sms" | "telegram";
   smsStatus: "sent" | "failed" | "not_configured" | "pending" | "cancelled";
   error: string | null;
+  number: number;
+  phone: string | null;
 };
 type OrdersData = {
   orders: AdminOrder[];
@@ -604,6 +621,10 @@ const PROVIDER_NAME = { solapi: "Solapi", twilio: "Twilio" } as const;
 /** Latest table orders (stored on the server) and whether the kitchen SMS is set up. */
 function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolean; now: number }) {
   const [data, setData] = useState<OrdersData | null>(null);
+  const clock = useMemo(
+    () => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: restaurant.timeZone }),
+    [lang],
+  );
 
   useEffect(() => {
     if (!live) return;
@@ -662,14 +683,22 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
           {data.orders.map((o) => (
             <li key={o.id} className={styles.orderRow} data-status={o.smsStatus}>
               <div className={styles.orderTop}>
-                <span className={styles.orderId}>#{o.id}</span>
+                <span className={styles.orderId}>#{o.number}</span>
                 <span className={styles.threadName}>{t.admin.orders.table(o.table)}</span>
-                <span className={styles.threadTime}>{formatAgo(Math.max(0, now - o.createdAt), lang)}</span>
+                <span className={styles.threadTime}>
+                  {clock.format(o.createdAt)} · {formatAgo(Math.max(0, now - o.createdAt), lang)}
+                </span>
                 <span className={styles.smsChip} data-status={o.smsStatus}>
                   {status(o)}
                 </span>
               </div>
               {o.smsStatus === "failed" && o.error && <p className={styles.orderError}>{o.error}</p>}
+              {o.phone && (
+                <p className={styles.orderPhone}>
+                  <PhoneIcon size={14} />
+                  <a href={`tel:${o.phone}`}>{o.phone}</a>
+                </p>
+              )}
               <ul className={styles.orderLines}>
                 {o.lines.map((l) => (
                   <li key={l.id}>
@@ -861,6 +890,274 @@ function PushComposer({ stats, lang, t }: { stats: AdminStats; lang: Locale; t: 
           </p>
         )}
       </form>
+    </section>
+  );
+}
+
+/* ── Restaurant Wi-Fi (networks allowed to order) ───────────────────────── */
+type NetworkData = { configured: string[]; saved: string[]; current: { ip: string; entry: string; allowed: boolean } | null };
+
+function NetworkCard({ t }: { t: UI }) {
+  const [data, setData] = useState<NetworkData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => getJson<NetworkData>("/api/admin/network").then(setData).catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  const send = async (method: "POST" | "DELETE", body?: unknown) => {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/network", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (response.ok) setData((await response.json()) as NetworkData);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fixed = data?.configured.filter((c) => c !== "*") ?? [];
+  return (
+    <section className={styles.card} aria-labelledby="admin-network">
+      <h2 id="admin-network" className={styles.cardTitle}>
+        <WifiIcon size={19} />
+        {t.admin.network.title}
+      </h2>
+      <p className={styles.muted}>{t.admin.network.hint}</p>
+      {data === null ? (
+        <div className={styles.loadingSmall} aria-busy="true" />
+      ) : (
+        <>
+          {data.current ? (
+            <p className={styles.netCurrent}>
+              {t.admin.network.current(data.current.ip)} ·{" "}
+              <strong data-ok={data.current.allowed}>{data.current.allowed ? t.admin.network.allowed : t.admin.network.notAllowed}</strong>
+            </p>
+          ) : (
+            <p className={styles.warn}>{t.admin.network.unknown}</p>
+          )}
+          <ul className={styles.netList}>
+            {fixed.map((c) => (
+              <li key={c} className={styles.netRow}>
+                <code>{c}</code>
+                <span className={styles.langChip}>{t.admin.network.fixed}</span>
+              </li>
+            ))}
+            {data.saved.map((c) => (
+              <li key={c} className={styles.netRow}>
+                <code>{c}</code>
+                <button type="button" className={styles.linkBtn} disabled={busy} onClick={() => send("DELETE", { cidr: c })}>
+                  {t.admin.network.remove}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {data.current && !data.current.allowed && (
+            <button type="button" className={styles.secondaryBtn} disabled={busy} onClick={() => send("POST")}>
+              {t.admin.network.add}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ── Admin devices (max 5) ──────────────────────────────────────────────── */
+type DevicesData = { devices: { id: number; label: string; createdAt: number; lastSeen: number }[]; current: number; max: number };
+
+function DevicesCard({ t, lang, now }: { t: UI; lang: Locale; now: number }) {
+  const [data, setData] = useState<DevicesData | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const load = () => getJson<DevicesData>("/api/admin/devices").then(setData).catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  const remove = async (id: number) => {
+    if (confirming !== id) {
+      setConfirming(id);
+      return;
+    }
+    setConfirming(null);
+    const response = await fetch(`/api/admin/devices/${id}`, { method: "DELETE" });
+    const body = (await response.json().catch(() => null)) as { self?: boolean } | null;
+    if (body?.self) window.location.reload(); // this device signed itself out
+    else load();
+  };
+  return (
+    <section className={styles.card} aria-labelledby="admin-devices">
+      <h2 id="admin-devices" className={styles.cardTitle}>
+        <PhoneIcon size={19} />
+        {t.admin.devices.title}
+      </h2>
+      {data === null ? (
+        <div className={styles.loadingSmall} aria-busy="true" />
+      ) : (
+        <>
+          <p className={styles.muted}>{t.admin.devices.count(data.devices.length, data.max)}</p>
+          <ul className={styles.netList}>
+            {data.devices.map((d) => (
+              <li key={d.id} className={styles.netRow}>
+                <span className={styles.devName}>
+                  {d.label}
+                  {d.id === data.current && <span className={styles.langChip}>{t.admin.devices.thisDevice}</span>}
+                  <small>{t.admin.devices.lastSeen(formatAgo(Math.max(0, now - d.lastSeen), lang))}</small>
+                </span>
+                <button type="button" className={styles.linkBtn} onClick={() => remove(d.id)}>
+                  {confirming === d.id ? t.admin.devices.confirm : t.admin.devices.remove}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ── Gallery management (upload / delete / hide built-in photos) ────────── */
+type AdminMedia = { id: string; kind: "photo" | "video"; src: string; thumb: string | null; caption: string; size: number };
+type GalleryData = { uploads: AdminMedia[]; hidden: string[] };
+
+function GalleryCard({ t }: { t: UI }) {
+  const [data, setData] = useState<GalleryData | null>(null);
+  const [caption, setCaption] = useState("");
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const load = () => getJson<GalleryData>("/api/admin/gallery").then(setData).catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+
+  // One file at a time, streamed as the request body (no big uploads held in memory anywhere).
+  const upload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const list = Array.from(files);
+    for (let i = 0; i < list.length; i++) {
+      setProgress({ done: i + 1, total: list.length });
+      const file = list[i];
+      // Same limits as the server, checked before anything is sent.
+      if (file.size > (file.type.startsWith("video/") ? 60 : 15) * 1024 * 1024) {
+        setError(`${file.name}: ${t.admin.gallery.tooLarge}`);
+        continue;
+      }
+      try {
+        const response = await fetch(`/api/admin/gallery?caption=${encodeURIComponent(caption.trim())}`, {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        if (!response.ok) {
+          const code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
+          setError(
+            `${file.name}: ${
+              response.status === 413 ? t.admin.gallery.tooLarge : code === "unsupported_type" || code === "unreadable_image" ? t.admin.gallery.badType : t.admin.gallery.failed
+            }`,
+          );
+        }
+      } catch {
+        setError(`${file.name}: ${t.admin.gallery.failed}`);
+      }
+    }
+    setProgress(null);
+    setCaption("");
+    if (fileRef.current) fileRef.current.value = "";
+    load();
+  };
+
+  const remove = async (id: string) => {
+    if (confirming !== id) {
+      setConfirming(id);
+      return;
+    }
+    setConfirming(null);
+    await fetch(`/api/admin/gallery/${encodeURIComponent(id)}`, { method: "DELETE" });
+    load();
+  };
+  const restore = async (id: string) => {
+    await fetch(`/api/admin/gallery/${encodeURIComponent(id)}`, { method: "POST" });
+    load();
+  };
+
+  const hidden = new Set(data?.hidden ?? []);
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="admin-gallery">
+      <h2 id="admin-gallery" className={styles.cardTitle}>
+        <GalleryIcon size={19} />
+        {t.admin.gallery.title}
+      </h2>
+      <div className={styles.uploadRow}>
+        <input
+          className={styles.captionInput}
+          value={caption}
+          maxLength={80}
+          onChange={(e) => setCaption(e.target.value)}
+          placeholder={t.admin.gallery.caption}
+          aria-label={t.admin.gallery.caption}
+        />
+        <label className={styles.primaryBtn} aria-disabled={progress !== null || undefined}>
+          <GalleryIcon size={18} />
+          {progress ? t.admin.gallery.uploading(progress.done, progress.total) : t.admin.gallery.upload}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+            multiple
+            hidden
+            disabled={progress !== null}
+            onChange={(e) => upload(e.target.files)}
+          />
+        </label>
+      </div>
+      <p className={styles.muted}>{t.admin.gallery.limits}</p>
+      {error && (
+        <p className={styles.formError} role="alert">
+          {error}
+        </p>
+      )}
+      {data === null ? (
+        <div className={styles.loadingSmall} aria-busy="true" />
+      ) : (
+        <ul className={styles.mediaGrid}>
+          {data.uploads.map((m) => (
+            <li key={m.id} className={styles.mediaItem}>
+              {m.kind === "photo" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.thumb ?? m.src} alt="" loading="lazy" className={styles.mediaThumb} />
+              ) : (
+                <video src={`${m.src}#t=0.1`} muted playsInline preload="metadata" className={styles.mediaThumb} />
+              )}
+              <span className={styles.mediaCaption}>{m.caption || (m.kind === "video" ? "Video" : "")}</span>
+              <button type="button" className={styles.linkBtn} onClick={() => remove(m.id)}>
+                {confirming === m.id ? t.admin.gallery.confirm : t.admin.gallery.remove}
+              </button>
+            </li>
+          ))}
+          {builtInGallery.map((g) => (
+            <li key={g.id} className={styles.mediaItem} data-hidden={hidden.has(g.id) || undefined}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={g.src.src} alt="" loading="lazy" className={styles.mediaThumb} />
+              <span className={styles.mediaCaption}>
+                {g.caption} · {hidden.has(g.id) ? t.admin.gallery.hidden : t.admin.gallery.builtIn}
+              </span>
+              {hidden.has(g.id) ? (
+                <button type="button" className={styles.linkBtn} onClick={() => restore(g.id)}>
+                  {t.admin.gallery.restore}
+                </button>
+              ) : (
+                <button type="button" className={styles.linkBtn} onClick={() => remove(g.id)}>
+                  {confirming === g.id ? t.admin.gallery.confirm : t.admin.gallery.remove}
+                </button>
+              )}
+            </li>
+          ))}
+          {data.uploads.length === 0 && <li className={styles.muted}>{t.admin.gallery.empty}</li>}
+        </ul>
+      )}
     </section>
   );
 }

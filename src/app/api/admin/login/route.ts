@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { adminConfigured, createSession, passwordMatches, setSessionCookie } from "@/server/admin-auth";
+import { adminConfigured, createSession, deviceLabel, passwordMatches, setSessionCookie } from "@/server/admin-auth";
 import { clientIp, createRateLimiter, errorResponse, isSameOrigin, readJson } from "@/server/http";
 
 // 8 wrong passwords per 15 minutes per client.
@@ -24,9 +24,10 @@ export async function POST(request: NextRequest) {
 
   try {
     failures.reset(ip);
-    const { token, maxAge } = createSession();
+    const session = createSession(deviceLabel(request.headers.get("user-agent")));
+    if (!session) return errorResponse(403, "device_limit"); // 5 devices already signed in
     const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-    setSessionCookie(response, request, token, maxAge);
+    setSessionCookie(response, request, session.token, session.maxAge);
     return response;
   } catch (error) {
     console.error("[api/admin/login]", error);

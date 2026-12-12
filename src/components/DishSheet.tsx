@@ -13,7 +13,7 @@ import { priceLabel } from "@/lib/format";
 import { useApp } from "./AppContext";
 import { AddToCartButton } from "./Cart";
 import { iconTags, otherNames, popHeart, type IconTag } from "./DishCard";
-import { DishImage } from "./DishImage";
+import { DishImage, SHEET_IMAGE_SIZES } from "./DishImage";
 import { CloseIcon, FlameIcon, HeartIcon, LeafIcon, UsersIcon } from "./icons";
 import styles from "./DishSheet.module.css";
 
@@ -108,6 +108,9 @@ export function DishSheet({ dish, onClose }: { dish: Dish | null; onClose: () =>
     >
       {shown && (
         <SheetContent
+          // Fresh content (and a fresh photo element) for every dish, so the
+          // previous dish never flashes up while the next one loads.
+          key={shown.id}
           dish={shown}
           onClose={onClose}
           dragHandlers={{
@@ -148,8 +151,9 @@ function SheetContent({
         <DishImage
           photo={dish.photo}
           alt=""
-          sizes="(max-width: 520px) 100vw, 520px"
+          sizes={SHEET_IMAGE_SIZES}
           eager
+          highPriority
           className={styles.image}
         />
         <button type="button" className={styles.close} aria-label={t.close} onClick={onClose}>

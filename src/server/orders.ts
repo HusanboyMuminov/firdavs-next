@@ -2,7 +2,7 @@ import "server-only";
 import { dishById } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
-import { getDb } from "./db";
+import { getDb, kstDay } from "./db";
 import { kitchenNumber, sendSms, smsProvider } from "./sms";
 import { sendTelegram, telegramReady } from "./telegram";
 
@@ -18,6 +18,8 @@ export type OrderChannel = "sms" | "telegram";
 export type SmsStatus = "sent" | "failed" | "not_configured";
 export type Order = {
   id: number;
+  /** Number within the Korean calendar day (#1, #2, … from midnight KST); never changes. */
+  number: number;
   table: string;
   lines: OrderLine[];
   total: number;
@@ -29,13 +31,27 @@ export type Order = {
   smsStatus: SmsStatus | "pending" | "cancelled";
   /** Why the last send failed (admin only, e.g. "Telegram 400: Bad Request: chat not found"). */
   error: string | null;
+  /** Phone the guest left, only while it's kept (2 hours). */
+  phone: string | null;
 };
 
 export const MAX_LINES = 50;
 export const MAX_QTY = 99;
+/** How long a guest's phone number and order history are kept for them. */
+export const GUEST_RETENTION_MS = 2 * 60 * 60_000;
+
 /** "1" … "14" only (no 0, signs, decimals, letters or leading zeros). */
 export function isTableNumber(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d?$/.test(value) && Number(value) <= restaurant.tables;
+}
+
+/** Optional phone: digits with an optional leading +, spaces/dashes allowed; 8–15 digits. */
+export function parsePhone(value: unknown): string | null | undefined {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > 24 || !/^\+?[\d\s()-]+$/.test(value.trim())) return undefined;
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 8 || digits.length > 15) return undefined;
+  return (value.trim().startsWith("+") ? "+" : "") + digits;
 }
 
 /** Validates [{ id, qty }] against the menu; null if anything is off. */
@@ -57,6 +73,7 @@ export function parseItems(value: unknown): OrderLine[] | null {
 
 type Row = {
   id: number;
+  day_seq: number;
   table_no: string;
   lines: string;
   total: number;
@@ -66,10 +83,12 @@ type Row = {
   channel: OrderChannel;
   sms_status: Order["smsStatus"];
   sms_error: string | null;
+  phone: string | null;
 };
 
 const toOrder = (r: Row): Order => ({
   id: r.id,
+  number: r.day_seq,
   table: r.table_no,
   lines: JSON.parse(r.lines) as OrderLine[],
   total: r.total,
@@ -79,35 +98,71 @@ const toOrder = (r: Row): Order => ({
   channel: r.channel,
   smsStatus: r.sms_status,
   error: r.sms_error,
+  phone: r.phone,
 });
 
-const SELECT = "SELECT id, table_no, lines, total, unpriced, lang, created_at, channel, sms_status, sms_error FROM orders";
+// A contact row past its expiry is never read, even before the cleanup removes it.
+const SELECT = `SELECT o.id, o.day_seq, o.table_no, o.lines, o.total, o.unpriced, o.lang, o.created_at, o.channel,
+  o.sms_status, o.sms_error, c.phone
+  FROM orders o LEFT JOIN order_contacts c ON c.order_id = o.id AND c.expires_at > unixepoch() * 1000`;
+
+/** Deletes guests' phone numbers older than 2 hours (orders themselves are kept). */
+export function purgeExpiredContacts(): void {
+  getDb().prepare("DELETE FROM order_contacts WHERE expires_at <= ?").run(Date.now());
+}
+
+// Also on a timer, so numbers disappear on time even when nobody orders.
+type Timers = typeof globalThis & { __firdavsContactPurge?: ReturnType<typeof setInterval> };
+const timers = globalThis as Timers;
+if (!timers.__firdavsContactPurge) {
+  timers.__firdavsContactPurge = setInterval(() => {
+    try {
+      purgeExpiredContacts();
+    } catch (error) {
+      console.error("[orders] contact cleanup failed:", error);
+    }
+  }, 5 * 60_000);
+  timers.__firdavsContactPurge.unref?.();
+}
 
 export function orderExists(requestId: string): boolean {
   return Boolean(getDb().prepare("SELECT 1 FROM orders WHERE request_id = ?").get(requestId));
 }
 
-/** Stores the order once per request id; a repeated request returns the existing one. */
+/**
+ * Stores the order once per request id; a repeated request returns the existing one.
+ * The daily number is assigned inside one write transaction (and a unique index on
+ * (day, day_seq)), so simultaneous orders can never share or skip a number.
+ */
 export function createOrder(input: {
   requestId: string;
   table: string;
   lines: OrderLine[];
   lang: string;
   channel: OrderChannel;
+  phone?: string | null;
 }) {
   const db = getDb();
-  const existing = db.prepare(`${SELECT} WHERE request_id = ?`).get(input.requestId) as Row | undefined;
-  if (existing) return { order: toOrder(existing), duplicate: true };
   const total = input.lines.reduce((sum, l) => sum + (l.unit ?? 0) * l.qty, 0);
   const unpriced = input.lines.filter((l) => l.unit === null).length;
-  const info = db
-    .prepare(
-      `INSERT INTO orders (request_id, table_no, lines, total, unpriced, lang, created_at, channel, sms_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-    )
-    .run(input.requestId, input.table, JSON.stringify(input.lines), total, unpriced, input.lang, Date.now(), input.channel);
-  const row = db.prepare(`${SELECT} WHERE id = ?`).get(Number(info.lastInsertRowid)) as Row;
-  return { order: toOrder(row), duplicate: false };
+  const create = db.transaction(() => {
+    const existing = db.prepare(`${SELECT} WHERE o.request_id = ?`).get(input.requestId) as Row | undefined;
+    if (existing) return { order: toOrder(existing), duplicate: true };
+    const now = Date.now();
+    const day = kstDay(now);
+    const info = db
+      .prepare(
+        `INSERT INTO orders (request_id, table_no, lines, total, unpriced, lang, created_at, channel, sms_status, day, day_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, (SELECT COALESCE(MAX(day_seq), 0) + 1 FROM orders WHERE day = ?))`,
+      )
+      .run(input.requestId, input.table, JSON.stringify(input.lines), total, unpriced, input.lang, now, input.channel, day, day);
+    const id = Number(info.lastInsertRowid);
+    if (input.phone) {
+      db.prepare("INSERT INTO order_contacts (order_id, phone, expires_at) VALUES (?, ?, ?)").run(id, input.phone, now + GUEST_RETENTION_MS);
+    }
+    return { order: toOrder(db.prepare(`${SELECT} WHERE o.id = ?`).get(id) as Row), duplicate: false };
+  });
+  return create.immediate();
 }
 
 const kst = new Intl.DateTimeFormat("sv-SE", {
@@ -119,7 +174,7 @@ const kst = new Intl.DateTimeFormat("sv-SE", {
   minute: "2-digit",
 });
 
-/** The kitchen SMS (fixed format for the staff, Uzbek dish names). */
+/** The kitchen message (fixed format for the staff, Uzbek dish names). */
 export function orderText(order: Order): string {
   const lines = order.lines.map((l, i) => {
     const price =
@@ -138,8 +193,9 @@ export function orderText(order: Order): string {
         : "to be confirmed by staff";
   return [
     "FIRDAVS RESTAURANT",
-    `Order #${order.id} · Table ${order.table}`,
+    `Order #${order.number} · Table ${order.table}`,
     `${kst.format(new Date(order.createdAt))} (KST)`,
+    ...(order.phone ? [`Tel: ${order.phone}`] : []),
     "",
     ...lines,
     "",
@@ -178,7 +234,7 @@ export async function deliverOrder(order: Order): Promise<SmsStatus> {
  */
 export function cancelOrder(requestId: string): { order: Order; changed: boolean } | "not_found" | "not_cancellable" {
   const db = getDb();
-  const row = db.prepare(`${SELECT} WHERE request_id = ?`).get(requestId) as Row | undefined;
+  const row = db.prepare(`${SELECT} WHERE o.request_id = ?`).get(requestId) as Row | undefined;
   if (!row) return "not_found";
   if (row.sms_status === "cancelled") return { order: toOrder(row), changed: false };
   const { changes } = db
@@ -188,7 +244,39 @@ export function cancelOrder(requestId: string): { order: Order; changed: boolean
   return { order: toOrder({ ...row, sms_status: "cancelled" }), changed: true };
 }
 
+/** A guest's own recent orders (by their request ids), only within the 2-hour window. */
+export function guestOrders(requestIds: string[]) {
+  if (requestIds.length === 0) return [];
+  const since = Date.now() - GUEST_RETENTION_MS;
+  const rows = getDb()
+    .prepare(
+      `SELECT request_id, day_seq, table_no, total, unpriced, created_at, channel, sms_status FROM orders
+       WHERE request_id IN (${requestIds.map(() => "?").join(",")}) AND created_at > ? ORDER BY id DESC`,
+    )
+    .all(...requestIds, since) as {
+    request_id: string;
+    day_seq: number;
+    table_no: string;
+    total: number;
+    unpriced: number;
+    created_at: number;
+    channel: OrderChannel;
+    sms_status: Order["smsStatus"];
+  }[];
+  return rows.map((r) => ({
+    requestId: r.request_id,
+    number: r.day_seq,
+    table: r.table_no,
+    total: r.total,
+    unpriced: r.unpriced,
+    createdAt: r.created_at,
+    channel: r.channel,
+    status: r.sms_status,
+  }));
+}
+
 /** Latest orders for the admin dashboard. */
 export function listOrders(limit = 30): Order[] {
-  return (getDb().prepare(`${SELECT} ORDER BY id DESC LIMIT ?`).all(limit) as Row[]).map(toOrder);
+  purgeExpiredContacts();
+  return (getDb().prepare(`${SELECT} ORDER BY o.id DESC LIMIT ?`).all(limit) as Row[]).map(toOrder);
 }

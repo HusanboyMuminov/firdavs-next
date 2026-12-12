@@ -239,3 +239,17 @@ export const PlayIcon = (p: IconProps) => (
     <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />
   </Svg>
 );
+
+export const TikTokIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M14 3.5v11.2a3.3 3.3 0 1 1-3.3-3.3" />
+    <path d="M14 3.5c.4 2.6 2.2 4.4 5 4.7" />
+  </Svg>
+);
+
+export const WifiIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.8 9.2a13 13 0 0 1 18.4 0M5.9 12.5a8.6 8.6 0 0 1 12.2 0M9 15.7a4.2 4.2 0 0 1 6 0" />
+    <circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none" />
+  </Svg>
+);

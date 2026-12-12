@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { priceLabel } from "@/lib/format";
 import { isPlainClick, useApp } from "./AppContext";
 import { AddToCartButton } from "./Cart";
-import { DishImage } from "./DishImage";
+import { DishImage, preloadDishPhoto } from "./DishImage";
 import { FlameIcon, HeartIcon, LeafIcon, UsersIcon } from "./icons";
 import styles from "./DishCard.module.css";
 
@@ -100,8 +100,10 @@ export function DishCard({ dish, eager = false }: { dish: Dish; eager?: boolean 
   const tags = iconTags(dish.tags);
   const hasMeta = dish.price !== null || dish.portion !== undefined || tags.length > 0;
 
+  const warm = () => preloadDishPhoto(dish.photo); // the sheet photo starts loading on first touch
+
   return (
-    <article className={styles.card}>
+    <article className={styles.card} onPointerDown={warm} onMouseEnter={warm} onFocus={warm}>
       <div className={styles.text}>
         <h3 className={styles.name} lang="uz">
           <a
@@ -135,7 +137,7 @@ export function DishCard({ dish, eager = false }: { dish: Dish; eager?: boolean 
         <DishImage photo={dish.photo} alt="" sizes="112px" eager={eager} className={styles.image} />
         <FavoriteButton dishId={dish.id} className={styles.cardFav} />
         <span className={styles.cardAdd}>
-          <AddToCartButton dishId={dish.id} variant="icon" />
+          <AddToCartButton dishId={dish.id} variant="stepper" />
         </span>
       </div>
     </article>
