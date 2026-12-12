@@ -17,6 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const result = acceptOrder(id);
     if (result === "not_found") return errorResponse(404, "not_found");
     if (result === "cancelled") return errorResponse(409, "cancelled");
+    if (result === "not_delivered") return errorResponse(409, "not_delivered");
     return json({ id, acceptedAt: result.order.acceptedAt, alreadyAccepted: !result.changed });
   } catch (error) {
     unstable_rethrow(error);

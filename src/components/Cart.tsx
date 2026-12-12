@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { restaurant } from "@/data/restaurant";
 import { orderTotal, useCart, type CartItem } from "@/lib/cart";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
+import { formatStamp } from "@/lib/intl";
 import { trackOrder } from "@/lib/notifications";
 import { readHistory, readPhone, rememberOrder, rememberPhone, writeHistory, type HistoryEntry } from "@/lib/order-history";
 import { availableOf, refreshStock, SHOW_LEFT_AT, useStock } from "@/lib/stock";
@@ -117,7 +118,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [phase, setPhase] = useState<Phase>("cart");
   const [table, setTable] = useState("");
-  const [channel, setChannel] = useState<Channel>("sms"); // how the order is sent: SMS or Telegram bot
+  const [channel, setChannel] = useState<Channel | null>(null); // the guest always chooses: SMS or Telegram bot (never preselected)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -125,7 +126,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [cancelling, setCancelling] = useState(false);
   const [cancelledId, setCancelledId] = useState<number | null>(null); // "Order #n was cancelled" notice
   const [phone, setPhone] = useState(""); // optional, remembered on this device for 2 hours
-  const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 hours
+  const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 days
   const [checking, setChecking] = useState(false); // restaurant Wi-Fi check after "Order"
   const smsOpened = useRef<string | null>(null); // the order whose SMS app was already opened
   const sending = useRef(false); // blocks a second Confirm (or Cancel) while one is on its way
@@ -136,13 +137,14 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setHistory(readHistory()); // this device's orders from the last 2 hours
+      setHistory(readHistory()); // this device's orders from the last 2 days
       setPhone(readPhone()); // empty once its 2 hours are over
     }
     if (open && phase !== "done") {
       setPhase("cart");
       setError(null);
       setCancelledId(null);
+      setChannel(null);
     }
   }
   if (items.length === 0 && phase === "table") setPhase("cart");
@@ -166,7 +168,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       .then((r) => (r.ok ? (r.json() as Promise<{ orders: HistoryEntry[] }>) : null))
       .then((data) => {
         if (cancelled || !data) return;
-        // The server only reports the last 2 hours: anything it no longer knows is dropped.
+        // The server only reports the last 2 days: anything it no longer knows is dropped.
         const byId = new Map(data.orders.map((o) => [o.requestId, o]));
         const next = saved.filter((e) => byId.has(e.requestId)).map((e) => ({ ...e, ...byId.get(e.requestId)! }));
         writeHistory(next);
@@ -220,8 +222,14 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     setPhase("table");
   };
 
+  // Enter in the table field: never pick a channel for the guest — ask.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!sending.current) setError(t.cart.chooseChannel);
+  };
+
+  // The guest taps "SMS" or "Telegram Bot": the order is sent right away with that choice.
+  const send = (chosen: Channel) => {
     if (sending.current) return;
     if (!isTable(tableNo)) {
       setError(t.cart.tableInvalid);
@@ -231,12 +239,13 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       setError(t.cart.phoneInvalid);
       return;
     }
-    void placeOrder();
+    setChannel(chosen);
+    void placeOrder(chosen);
   };
 
   // One request id per order: pressing Confirm twice, or "Send again" after a failed
   // Telegram attempt, never creates a second order or sends a second message.
-  const placeOrder = async () => {
+  const placeOrder = async (chosen: Channel) => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
@@ -247,7 +256,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       requestId: id,
       table: tableNo,
       lang,
-      channel,
+      channel: chosen,
       phone: phone.trim() || undefined,
       items: items.map(({ dish, qty }) => ({ id: dish.id, qty })),
     });
@@ -314,6 +323,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
           createdAt: data.order.createdAt,
           channel: data.channel,
           status: data.sms,
+          items: items.map(({ dish, qty }) => ({ name: dish.name.uz, qty })),
         }),
       );
       if (data.sms === "sent") clear(); // delivered: the cart is done
@@ -478,7 +488,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                       <button
                         type="button"
                         className={styles.primary}
-                        onClick={() => void placeOrder()}
+                        onClick={() => void placeOrder("telegram")}
                         disabled={busy || cancelling}
                         aria-busy={busy || undefined}
                       >
@@ -575,7 +585,18 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <RecentOrders entries={history} timeFormat={timeFormat} />
           </form>
         ) : (
-          <form className={styles.flow} onSubmit={submit} noValidate>
+          <form
+            className={styles.flow}
+            onSubmit={submit}
+            noValidate
+            onKeyDown={(e) => {
+              // Enter / the keyboard's "Done": close the keyboard and ask — never pick SMS or Telegram for the guest.
+              if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+              e.preventDefault();
+              e.target.blur();
+              if (!sending.current) setError(t.cart.chooseChannel);
+            }}
+          >
             <label className={styles.tableField}>
               <span className={styles.flowHint}>{t.cart.tableHint}</span>
               <input
@@ -589,7 +610,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 inputMode="numeric"
                 pattern="[0-9]*"
                 autoComplete="off"
-                enterKeyHint="send"
+                enterKeyHint="done"
                 autoFocus
                 aria-label={t.cart.tableTitle}
                 aria-invalid={error === t.cart.tableInvalid || error === t.cart.tableUnknown || undefined}
@@ -613,27 +634,6 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
               />
               <span className={styles.phoneNote}>{t.cart.phoneNote}</span>
             </label>
-            <div className={styles.channels} role="group" aria-labelledby="cart-channel">
-              <p id="cart-channel" className={styles.flowHint}>
-                {t.cart.channelTitle}
-              </p>
-              <div className={styles.channelOptions}>
-                {(["sms", "telegram"] as const).map((c) => (
-                  <label key={c} className={styles.channel} data-active={channel === c || undefined}>
-                    <input
-                      type="radio"
-                      name="order-channel"
-                      value={c}
-                      checked={channel === c}
-                      onChange={() => setChannel(c)}
-                      disabled={busy}
-                    />
-                    {c === "sms" ? <MessageIcon size={18} /> : <TelegramIcon size={18} />}
-                    {c === "sms" ? t.cart.viaSms : t.cart.viaTelegram}
-                  </label>
-                ))}
-              </div>
-            </div>
             <div className={styles.review}>
               <ul className={styles.reviewList}>
                 {items.map(({ dish, qty }) => (
@@ -650,11 +650,29 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 {error}
               </p>
             )}
+            <div className={styles.channels} role="group" aria-labelledby="cart-channel">
+              <p id="cart-channel" className={styles.flowHint}>
+                {t.cart.channelTitle}
+              </p>
+              <div className={styles.channelOptions}>
+                {(["telegram", "sms"] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={styles.channelSend}
+                    data-kind={c}
+                    data-active={channel === c || undefined}
+                    onClick={() => send(c)}
+                    disabled={busy || !tableNo}
+                    aria-busy={(busy && channel === c) || undefined}
+                  >
+                    {c === "sms" ? <MessageIcon size={19} /> : <TelegramIcon size={19} />}
+                    {busy && channel === c ? t.cart.sending : c === "sms" ? t.cart.viaSms : t.cart.viaTelegram}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className={styles.footer}>
-              <button type="submit" className={styles.primary} disabled={busy || !tableNo} aria-busy={busy || undefined}>
-                <CheckIcon size={19} />
-                {busy ? t.cart.sending : t.cart.confirm}
-              </button>
               <p className={styles.confirmNote}>{t.cart.confirmNote}</p>
               <button type="button" className={styles.ghost} onClick={() => setPhase("cart")} disabled={busy}>
                 {t.cart.back}
@@ -779,11 +797,17 @@ export function StockNote({ dishId, className, hideSoldOut }: { dishId: string; 
 }
 
 /** This device's orders from the last 2 hours (number, time, table, total, status). */
-function RecentOrders({ entries, timeFormat }: { entries: HistoryEntry[]; timeFormat: Intl.DateTimeFormat }) {
-  const { t } = useApp();
+function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.DateTimeFormat }) {
+  const { t, lang } = useApp();
   if (entries.length === 0) return null;
-  const label = (status: string) =>
-    status === "sent" ? t.cart.historySent : status === "cancelled" ? t.cart.historyCancelled : t.cart.historySaved;
+  const label = (e: HistoryEntry) =>
+    e.status === "cancelled"
+      ? t.cart.historyCancelled
+      : e.acceptedAt
+        ? t.cart.historyAccepted
+        : e.status === "sent"
+          ? t.cart.historySent
+          : t.cart.historySaved;
   return (
     <section className={styles.history} aria-label={t.cart.historyTitle}>
       <h3 className={styles.historyTitle}>{t.cart.historyTitle}</h3>
@@ -792,12 +816,17 @@ function RecentOrders({ entries, timeFormat }: { entries: HistoryEntry[]; timeFo
           <li key={e.requestId} className={styles.historyRow}>
             <span className={styles.historyNo}>#{e.number}</span>
             <span className={styles.historyMeta}>
-              {timeFormat.format(e.createdAt)} · {t.admin.orders.table(e.table)}
-              {e.unpriced === 0 ? ` · ${formatPrice(e.total)}` : ""}
+              {formatStamp(e.createdAt, lang, restaurant.timeZone)} · {t.admin.orders.table(e.table)}
+              {e.total > 0 ? ` · ${formatPrice(e.total)}${e.unpriced > 0 ? " +" : ""}` : ""}
             </span>
-            <span className={styles.historyStatus} data-status={e.status}>
-              {label(e.status)}
+            <span className={styles.historyStatus} data-status={e.acceptedAt && e.status !== "cancelled" ? "accepted" : e.status}>
+              {label(e)}
             </span>
+            {e.items && e.items.length > 0 && (
+              <span className={styles.historyItems} lang="uz">
+                {e.items.map((i) => `${i.name} × ${i.qty}`).join(", ")}
+              </span>
+            )}
           </li>
         ))}
       </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { dishById } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
 import { useChatUnread } from "@/lib/chat-client";
 import type { View } from "@/lib/routes";
@@ -20,7 +21,7 @@ export function BottomNav({ view }: { view: View }) {
       id: "favorites",
       label: t.nav.favorites,
       icon: (active) => <HeartIcon size={23} filled={active} />,
-      badge: favorites.length,
+      badge: favorites.filter((id) => dishById.has(id)).length, // dishes still on the menu
     },
     { id: "info", label: t.nav.info, icon: () => <InfoIcon size={23} />, badge: unreadReplies },
   ];

@@ -1,8 +1,8 @@
 import { unstable_rethrow } from "next/navigation";
 import { connection, type NextRequest } from "next/server";
-import { dishById } from "@/data/menu";
 import { isAdminRequest } from "@/server/admin-auth";
 import { errorResponse, isSameOrigin, json, readJson } from "@/server/http";
+import { isMenuDish } from "@/server/menu-admin";
 import { MAX_STOCK, publicStock, setStock } from "@/server/stock";
 
 /** Admin: current stock of every counted or SOLD OUT dish. */
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const soldOut = body?.soldOut;
     if (
       typeof dishId !== "string" ||
-      !dishById.has(dishId) ||
+      !isMenuDish(dishId) ||
       typeof soldOut !== "boolean" ||
       !(qty === null || (typeof qty === "number" && Number.isInteger(qty) && qty >= 0 && qty <= MAX_STOCK))
     ) {

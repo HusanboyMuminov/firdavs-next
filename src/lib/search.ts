@@ -45,6 +45,11 @@ type Posting = { dish: number; field: Field };
 /** word → where it occurs. Built once, on the first search. */
 let vocabulary: Map<string, Posting[]> | null = null;
 
+/** The menu changed (admin edits): rebuild the index on the next search. */
+export function resetSearchIndex() {
+  vocabulary = null;
+}
+
 function getVocabulary(): Map<string, Posting[]> {
   if (vocabulary) return vocabulary;
   const words = new Map<string, Posting[]>();

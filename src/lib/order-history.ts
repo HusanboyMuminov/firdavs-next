@@ -1,10 +1,14 @@
 /**
- * The guest's own recent orders and the phone number they typed, kept on this
- * device for 2 hours only (expired entries are dropped whenever they're read;
- * the server also refuses to report orders older than 2 hours).
+ * The guest's own recent orders (kept on this device for 2 days) and the phone
+ * number they typed (2 hours only). Expired entries are dropped whenever they're
+ * read; the server also refuses to report orders older than 2 days. Orders
+ * themselves are never deleted on the server.
  */
 
+/** Phone number: 2 hours. */
 export const GUEST_RETENTION_MS = 2 * 60 * 60_000;
+/** The guest's order history: 2 days. */
+export const ORDER_HISTORY_MS = 2 * 24 * 60 * 60_000;
 const ORDERS_KEY = "firdavs:orders";
 const PHONE_KEY = "firdavs:phone";
 
@@ -17,6 +21,8 @@ export type HistoryEntry = {
   createdAt: number;
   channel: "sms" | "telegram";
   status: string;
+  items?: { name: string; qty: number }[];
+  acceptedAt?: number | null;
 };
 
 function load<T>(key: string): T | null {
@@ -38,7 +44,7 @@ function store(key: string, value: unknown) {
 }
 
 export function readHistory(): HistoryEntry[] {
-  const since = Date.now() - GUEST_RETENTION_MS;
+  const since = Date.now() - ORDER_HISTORY_MS;
   const all = load<HistoryEntry[]>(ORDERS_KEY);
   const fresh = Array.isArray(all) ? all.filter((e) => e && typeof e.createdAt === "number" && e.createdAt > since) : [];
   if (Array.isArray(all) && fresh.length !== all.length) store(ORDERS_KEY, fresh.length ? fresh : null);
@@ -46,11 +52,11 @@ export function readHistory(): HistoryEntry[] {
 }
 
 export function writeHistory(entries: HistoryEntry[]) {
-  store(ORDERS_KEY, entries.length ? entries.slice(0, 20) : null);
+  store(ORDERS_KEY, entries.length ? entries.slice(0, 50) : null);
 }
 
 export function rememberOrder(entry: HistoryEntry): HistoryEntry[] {
-  const next = [entry, ...readHistory().filter((e) => e.requestId !== entry.requestId)].slice(0, 20);
+  const next = [entry, ...readHistory().filter((e) => e.requestId !== entry.requestId)].slice(0, 50);
   writeHistory(next);
   return next;
 }

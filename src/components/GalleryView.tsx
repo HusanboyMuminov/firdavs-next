@@ -18,18 +18,28 @@ export function GalleryView() {
   const touchX = useRef<number | null>(null);
   const item = index === null ? null : gallery[index];
 
+  // New uploads appear right away: loaded on open, when the app comes back into view, and every 30 s.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/gallery", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ uploads: UploadedMedia[]; hidden: string[] }>) : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        const hidden = new Set(data.hidden);
-        setGallery([...data.uploads.map(uploadedToItem), ...builtIn.filter((g) => !hidden.has(g.id))]);
-      })
-      .catch(() => {}); // offline: the built-in photos still show
+    const load = () =>
+      fetch("/api/gallery", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ uploads: UploadedMedia[]; hidden: string[] }>) : null))
+        .then((data) => {
+          if (cancelled || !data) return;
+          const hidden = new Set(data.hidden);
+          setGallery([...data.uploads.map(uploadedToItem), ...builtIn.filter((g) => !hidden.has(g.id))]);
+        })
+        .catch(() => {}); // offline: the built-in photos still show
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    void load();
+    const timer = setInterval(onVisible, 30_000);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 

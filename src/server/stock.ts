@@ -1,7 +1,7 @@
 import "server-only";
 import type Database from "better-sqlite3";
-import { dishById } from "@/data/menu";
 import { getDb } from "./db";
+import { isMenuDish } from "./menu-admin";
 
 /**
  * Food stock, managed by an admin. A dish with no row (or qty NULL) is not
@@ -20,7 +20,7 @@ type Row = { dish_id: string; qty: number | null; sold_out: number; updated_at: 
 export function publicStock(): Record<string, StockEntry> {
   const rows = getDb().prepare("SELECT dish_id, qty, sold_out FROM dish_stock WHERE qty IS NOT NULL OR sold_out = 1").all() as Row[];
   const out: Record<string, StockEntry> = {};
-  for (const r of rows) if (dishById.has(r.dish_id)) out[r.dish_id] = { qty: r.qty, soldOut: r.sold_out === 1 };
+  for (const r of rows) if (isMenuDish(r.dish_id)) out[r.dish_id] = { qty: r.qty, soldOut: r.sold_out === 1 };
   return out;
 }
 

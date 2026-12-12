@@ -1,8 +1,8 @@
 import { after, type NextRequest } from "next/server";
-import { dishById } from "@/data/menu";
 import { isLocale } from "@/i18n/config";
 import { recordHeartbeat } from "@/server/analytics";
 import { clientIp, createRateLimiter, errorResponse, isSameOrigin, noContent, readJson } from "@/server/http";
+import { isMenuDish } from "@/server/menu-admin";
 import { newGuestsToday, notifyAdmins } from "@/server/notify";
 import { isClientId, isScreenPath } from "@/server/validate";
 
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     !isScreenPath(path) ||
     !isLocale(lang) ||
     typeof view !== "boolean" ||
-    (dish !== null && (typeof dish !== "string" || !dishById.has(dish)))
+    (dish !== null && (typeof dish !== "string" || !isMenuDish(dish)))
   ) {
     return errorResponse(400, "invalid_request");
   }

@@ -1122,3 +1122,192 @@
   border-color: #8f1d2c;
   background: #8f1d2c;
 }
+
+/* ── Gallery uploads: one line per file (progress, done, or error + retry) ── */
+.uploadQueue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.uploadItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 13px;
+}
+
+.uploadName {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.uploadBar {
+  flex: 1 1 120px;
+  height: 8px;
+  accent-color: var(--burgundy);
+}
+
+.uploadPct {
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+.uploadDone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.uploadError {
+  flex-basis: 100%;
+  color: var(--spicy);
+}
+
+/* ── Menu management ─────────────────────────────────────────────────── */
+.linkBtn[data-tone="plain"] {
+  color: var(--burgundy);
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  max-height: 560px;
+  margin-top: 10px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.menuRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.menuRow[data-off] .stockName {
+  opacity: 0.55;
+}
+
+.menuThumb {
+  width: 56px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--ivory-deep);
+}
+
+.menuActions {
+  display: flex;
+  margin-left: auto;
+}
+
+.menuDeleted {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.menuDeleted summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.menuForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menuFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.menuFields legend {
+  margin-bottom: 6px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.menuField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.menuField input,
+.menuField textarea,
+.menuField select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  font: inherit;
+  font-size: 16px; /* no zoom-on-focus in iOS Safari */
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.menuPhotoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.menuPhoto {
+  width: 120px;
+  height: 90px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--ivory-deep);
+}
+
+.menuPhotoRow .secondaryBtn {
+  cursor: pointer;
+}
+
+.menuCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.menuCheck input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--burgundy);
+}
+
+.menuButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

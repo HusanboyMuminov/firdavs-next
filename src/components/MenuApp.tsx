@@ -7,6 +7,7 @@ import { ui } from "@/i18n/ui";
 import { useCart } from "@/lib/cart";
 import { useFavorites } from "@/lib/favorites";
 import { back, isOverlayEntry, navigate, pushOverlay, useLocation } from "@/lib/history";
+import { useLiveMenu } from "@/lib/menu-live";
 import { useNoticeSync } from "@/lib/notifications";
 import { usePresence } from "@/lib/presence";
 import { parseRoute, routeHref, type CategoryFilter, type View } from "@/lib/routes";
@@ -36,7 +37,9 @@ export function MenuApp({ initialLang, initialPath }: Props) {
   const [cartOpen, setCartOpen] = useState(false);
   const cart = useCart();
   const location = useLocation(initialPath);
-  const { view, category, dishId, prefix } = useMemo(() => parseRoute(location), [location]);
+  const menuVersion = useLiveMenu(); // the admin's menu changes, applied after loading
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-check ?dish= once added dishes are known
+  const { view, category, dishId, prefix } = useMemo(() => parseRoute(location), [location, menuVersion]);
   const { ids: favorites, ready: favoritesReady, toggle: toggleFavorite } = useFavorites();
   const searchRef = useRef<HTMLInputElement>(null);
   const t = ui[lang];
@@ -203,7 +206,7 @@ export function MenuApp({ initialLang, initialPath }: Props) {
           )}
         </div>
 
-        <main className={styles.main}>
+        <main className={styles.main} key={menuVersion}>
           {view === "home" && <HomeView />}
           {view === "menu" && (
             <MenuView category={category} query={query} onSearchShortcut={focusSearch} />

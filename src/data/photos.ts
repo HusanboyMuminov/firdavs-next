@@ -38,6 +38,7 @@ import mojito from "@/assets/menu/mojito.jpg";
 import morkovcha from "@/assets/menu/morkovcha.jpg";
 import namanganOshi from "@/assets/menu/namangan-oshi.jpg";
 import napoleon from "@/assets/menu/napoleon.jpg";
+import chorakNon from "@/assets/menu/chorak-non.jpg";
 import nonYarimta from "@/assets/menu/non-yarimta.jpg";
 import oliviya from "@/assets/menu/oliviya.jpg";
 import patir from "@/assets/menu/patir.jpg";
@@ -234,6 +235,11 @@ export const photos = {
   napoleon: {
     src: napoleon,
     credit: { author: "Bin im Garten", license: "CC BY-SA 3.0", source: "https://commons.wikimedia.org/wiki/File:Mille-feuille_009.JPG" },
+  },
+  // The same whole non, digitally cut into a quarter (chorak), with the cut edges shown.
+  chorakNon: {
+    src: chorakNon,
+    credit: { author: "Abdullaev", license: "Public domain", source: "https://commons.wikimedia.org/wiki/File:Uyghur_chon_nan.JPG" },
   },
   // A whole non photographed from above, digitally cut in half (no open photo of a half non exists).
   nonYarimta: {

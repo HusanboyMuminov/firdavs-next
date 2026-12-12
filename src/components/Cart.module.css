@@ -929,3 +929,55 @@
   color: #fff;
   background: #8f1d2c;
 }
+
+/* Send buttons: the guest always chooses Telegram or SMS; tapping one sends the order. */
+.channelSend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--on-dark);
+  background: var(--burgundy);
+  box-shadow: 0 10px 24px -14px rgba(107, 20, 36, 0.8);
+  transition: transform 0.12s ease;
+}
+
+.channelSend[data-kind="telegram"] {
+  background: #1b82b8;
+  box-shadow: 0 10px 24px -14px rgba(27, 130, 184, 0.9);
+}
+
+.channelSend:active {
+  transform: scale(0.97);
+}
+
+.channelSend:disabled {
+  opacity: 0.55;
+}
+
+.channelSend[data-active][aria-busy] {
+  opacity: 1;
+}
+
+/* Order history (2 days): items under each order; "accepted" in green. */
+.historyRow {
+  flex-wrap: wrap;
+}
+
+.historyItems {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.historyStatus[data-status="accepted"] {
+  color: #fff;
+  background: var(--green);
+}

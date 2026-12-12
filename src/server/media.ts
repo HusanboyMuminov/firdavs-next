@@ -16,7 +16,9 @@ import { getDb } from "./db";
  * they survive restarts on the same persistent disk as the database.
  */
 
-export const MEDIA_LIMITS = { photo: 15 * 1024 * 1024, video: 60 * 1024 * 1024 } as const;
+// Files stream to disk, so size costs no memory. The video limit stays under the 100 MB a request
+// may have on Render (Cloudflare in front of it refuses bigger ones).
+export const MEDIA_LIMITS = { photo: 40 * 1024 * 1024, video: 95 * 1024 * 1024 } as const;
 
 const TYPES: Record<string, { kind: "photo" | "video"; ext: string }> = {
   "image/jpeg": { kind: "photo", ext: "jpg" },
@@ -126,10 +128,35 @@ export function deleteMedia(id: string): boolean {
   return true;
 }
 
-/** Streams one upload to disk and records it. Throws UploadError for anything not allowed. */
+export type StoredUpload = {
+  id: string;
+  kind: "photo" | "video";
+  file: string;
+  thumb: string | null;
+  mime: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+};
+
+/** Streams one upload to disk and records it in the gallery. Throws UploadError for anything not allowed. */
 export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string, caption: string): Promise<MediaItem> {
+  const u = await storeUpload(body, mime);
+  getDb()
+    .prepare(
+      "INSERT INTO gallery_media (id, kind, file, thumb, mime, size, width, height, caption, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(u.id, u.kind, u.file, u.thumb, u.mime, u.size, u.width, u.height, caption, Date.now());
+  return toItem(getDb().prepare("SELECT * FROM gallery_media WHERE id = ?").get(u.id) as Row);
+}
+
+/**
+ * Streams one upload to disk (photos resized to 1600 px + a 640 px thumbnail) without
+ * listing it anywhere — e.g. a dish photo. `photoOnly` refuses videos.
+ */
+export async function storeUpload(body: ReadableStream<Uint8Array>, mime: string, photoOnly = false): Promise<StoredUpload> {
   const type = TYPES[mime];
-  if (!type) throw new UploadError(415, "unsupported_type");
+  if (!type || (photoOnly && type.kind !== "photo")) throw new UploadError(415, "unsupported_type");
   const limit = MEDIA_LIMITS[type.kind];
   const id = randomBytes(9).toString("base64url");
   const tmp = mediaPath(`${id}.upload`);
@@ -174,14 +201,10 @@ export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string,
     throw failure;
   }
 
-  const now = Date.now();
-  const insert = getDb().prepare(
-    "INSERT INTO gallery_media (id, kind, file, thumb, mime, size, width, height, caption, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  );
   if (type.kind === "video") {
     const file = `${id}.${type.ext}`;
     fs.renameSync(tmp, mediaPath(file));
-    insert.run(id, "video", file, null, mime, size, null, null, caption, now);
+    return { id, kind: "video", file, thumb: null, mime, size, width: null, height: null };
   } else {
     const file = `${id}.jpg`;
     const thumb = `${id}-t.jpg`;
@@ -200,7 +223,7 @@ export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string,
         .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
         .jpeg({ quality: 78, mozjpeg: true })
         .toFile(mediaPath(thumb));
-      insert.run(id, "photo", file, thumb, "image/jpeg", big.size, big.width, big.height, caption, now);
+      return { id, kind: "photo", file, thumb, mime: "image/jpeg", size: big.size, width: big.width, height: big.height };
     } catch {
       for (const name of [file, thumb]) fs.rmSync(mediaPath(name), { force: true });
       throw new UploadError(415, "unreadable_image");
@@ -208,5 +231,9 @@ export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string,
       fs.rmSync(tmp, { force: true });
     }
   }
-  return toItem(getDb().prepare("SELECT * FROM gallery_media WHERE id = ?").get(id) as Row);
+}
+
+/** Removes stored files (e.g. a replaced dish photo). */
+export function removeFiles(...names: (string | null | undefined)[]): void {
+  for (const name of names) if (name) fs.rmSync(mediaPath(name), { force: true });
 }

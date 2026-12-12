@@ -31,7 +31,6 @@ import { OpenStatus } from "./OpenStatus";
 import { MenuFooter, SectionHeading } from "./Sections";
 import styles from "./HomeView.module.css";
 
-const featuredDishes = dishes.filter((d) => d.tags?.includes("featured"));
 
 export function HomeView() {
   const { t, lang, href, goTo } = useApp();
@@ -93,7 +92,7 @@ export function HomeView() {
       <section className={styles.section} aria-labelledby="home-featured">
         <SectionHeading id="home-featured" title={t.featured} />
         <ul className={styles.carousel}>
-          {featuredDishes.map((dish) => (
+          {dishes.filter((d) => d.tags?.includes("featured")).map((dish) => (
             <li key={dish.id} className={styles.slide}>
               <SignatureCard dish={dish} />
             </li>

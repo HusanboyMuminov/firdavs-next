@@ -25,7 +25,8 @@ function clean(value: unknown): readonly CartLine[] {
   for (const line of value) {
     if (!line || typeof line !== "object") continue;
     const { id, qty } = line as Partial<CartLine>;
-    if (typeof id === "string" && dishById.has(id) && typeof qty === "number" && qty > 0) {
+    // ids the menu doesn't know yet are kept (an added dish arrives just after the page); only known dishes are shown
+    if (typeof id === "string" && id.length <= 64 && typeof qty === "number" && qty > 0) {
       byId.set(id, clampQty((byId.get(id) ?? 0) + qty));
     }
   }

@@ -16,7 +16,7 @@ function clean(value: unknown): readonly string[] {
   if (!Array.isArray(value)) return EMPTY;
   const ids = new Set<string>();
   for (const id of value) {
-    if (typeof id === "string" && dishById.has(id)) ids.add(id);
+    if (typeof id === "string" && id.length <= 64) ids.add(id); // an added dish is known only after the menu loads
   }
   return ids.size ? [...ids] : EMPTY;
 }

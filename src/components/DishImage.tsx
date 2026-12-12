@@ -69,7 +69,7 @@ export function DishImage({
           alt={alt}
           fill
           sizes={sizes}
-          placeholder="blur"
+          placeholder={photo.src.blurDataURL ? "blur" : "empty"} // uploaded photos have no blur preview
           loading={eager ? "eager" : "lazy"}
           fetchPriority={highPriority ? "high" : undefined}
           className={styles.img}

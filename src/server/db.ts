@@ -151,6 +151,24 @@ CREATE TABLE IF NOT EXISTS order_notifications (
 );
 CREATE INDEX IF NOT EXISTS order_notifications_created ON order_notifications(created_at);
 
+-- Menu changes from the admin dashboard: for a menu.ts dish only edited fields (NULL = as in the code),
+-- for a dish an admin added (custom = 1) everything. Orders keep their own copy of names and prices.
+CREATE TABLE IF NOT EXISTS menu_items (
+  id          TEXT PRIMARY KEY,
+  custom      INTEGER NOT NULL DEFAULT 0,
+  category    TEXT,
+  name        TEXT,              -- JSON { uz, ko, ru, en }
+  description TEXT,              -- JSON
+  price       INTEGER,
+  price_set   INTEGER NOT NULL DEFAULT 0,  -- 1 = price edited (it may be NULL: priced by staff)
+  photo       TEXT,              -- uploaded photo file (MEDIA_DIR)
+  photo_w     INTEGER,
+  photo_h     INTEGER,
+  active      INTEGER NOT NULL DEFAULT 1,
+  deleted     INTEGER NOT NULL DEFAULT 0,
+  updated_at  INTEGER NOT NULL
+);
+
 -- The admin's devices that get alerts (new guests, orders, messages).
 CREATE TABLE IF NOT EXISTS admin_push_subscriptions (
   endpoint   TEXT PRIMARY KEY,

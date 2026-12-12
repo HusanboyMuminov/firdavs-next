@@ -1,8 +1,8 @@
 import "server-only";
-import { dishById } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
 import { getDb, kstDay } from "./db";
+import { liveDish } from "./menu-admin";
 import { kitchenNumber, sendSms, smsProvider } from "./sms";
 import { returnStock, takeStock } from "./stock";
 import { sendTelegram, telegramReady } from "./telegram";
@@ -66,7 +66,7 @@ export function parseItems(value: unknown): OrderLine[] | null {
   const seen = new Set<string>();
   for (const item of value) {
     const { id, qty } = (item ?? {}) as { id?: unknown; qty?: unknown };
-    const dish = typeof id === "string" ? dishById.get(id) : undefined;
+    const dish = typeof id === "string" ? liveDish(id) : null; // with the admin's edits; off/deleted = not orderable
     if (!dish || seen.has(dish.id) || typeof qty !== "number" || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) {
       return null;
     }
@@ -228,6 +228,12 @@ export async function deliverOrder(order: Order): Promise<SmsStatus> {
     if (telegram) await sendTelegram(orderText(order));
     else await sendSms(kitchenNumber(), orderText(order));
     setSmsStatus(order.id, "sent", null);
+    // The kitchen has it (Telegram/SMS accepted the message): tell the guest — once (see acceptOrder).
+    try {
+      acceptOrder(order.id);
+    } catch (error) {
+      console.error(`[orders] accepting order #${order.id} failed:`, error);
+    }
     return "sent";
   } catch (error) {
     console.error(`[orders] ${telegram ? "Telegram" : "SMS"} for order #${order.id} failed:`, error);
@@ -267,12 +273,14 @@ export function purgeOldNotifications(): void {
  * acceptance records the time and creates the guest's notice; any later one —
  * from another device or a double tap — changes nothing and notifies no one again.
  */
-export function acceptOrder(id: number): { order: Order; changed: boolean } | "not_found" | "cancelled" {
+export function acceptOrder(id: number): { order: Order; changed: boolean } | "not_found" | "cancelled" | "not_delivered" {
   const db = getDb();
   const accept = db.transaction(() => {
     const row = db.prepare(`${SELECT} WHERE o.id = ?`).get(id) as Row | undefined;
     if (!row) return "not_found" as const;
     if (row.sms_status === "cancelled") return "cancelled" as const;
+    // Never "accepted" while the kitchen message failed or is still on its way.
+    if (row.sms_status === "failed" || row.sms_status === "pending") return "not_delivered" as const;
     if (row.accepted_at !== null) return { order: toOrder(row), changed: false };
     const now = Date.now();
     db.prepare("UPDATE orders SET accepted_at = ? WHERE id = ? AND accepted_at IS NULL").run(now, id);
@@ -352,13 +360,16 @@ export function tableHistory(): TableHistory[] {
   return [...byTable.values()].sort((a, b) => Number(a.table) - Number(b.table));
 }
 
-/** A guest's own recent orders (by their request ids), only within the 2-hour window. */
+/** How long guests can see their own order history (the orders themselves are kept). */
+export const GUEST_HISTORY_MS = 2 * 24 * 60 * 60_000;
+
+/** A guest's own recent orders (by their request ids), only within the 2-day window. */
 export function guestOrders(requestIds: string[]) {
   if (requestIds.length === 0) return [];
-  const since = Date.now() - GUEST_RETENTION_MS;
+  const since = Date.now() - GUEST_HISTORY_MS;
   const rows = getDb()
     .prepare(
-      `SELECT request_id, day_seq, table_no, total, unpriced, created_at, channel, sms_status FROM orders
+      `SELECT request_id, day_seq, table_no, total, unpriced, created_at, channel, sms_status, lines, accepted_at FROM orders
        WHERE request_id IN (${requestIds.map(() => "?").join(",")}) AND created_at > ? ORDER BY id DESC`,
     )
     .all(...requestIds, since) as {
@@ -370,6 +381,8 @@ export function guestOrders(requestIds: string[]) {
     created_at: number;
     channel: OrderChannel;
     sms_status: Order["smsStatus"];
+    lines: string;
+    accepted_at: number | null;
   }[];
   return rows.map((r) => ({
     requestId: r.request_id,
@@ -380,6 +393,8 @@ export function guestOrders(requestIds: string[]) {
     createdAt: r.created_at,
     channel: r.channel,
     status: r.sms_status,
+    items: (JSON.parse(r.lines) as OrderLine[]).map((l) => ({ name: l.name, qty: l.qty })),
+    acceptedAt: r.accepted_at,
   }));
 }
 

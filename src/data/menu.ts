@@ -808,6 +808,26 @@ export const dishes: Dish[] = [
     keywords: ["non", "nan", "naan", "yarimta", "half", "bread", "lepyoshka", "빵"],
   },
   {
+    id: "chorak-non",
+    category: "bread",
+    name: { uz: "Chorak non", ko: "논 (4분의 1)", ru: "Лепёшка (четвертинка)", en: "Bread (Quarter)" },
+    ingredients: {
+      uz: "Bugʻdoy uni, xamirturush, kunjut, sedana",
+      ko: "밀가루, 효모, 참깨, 니겔라 씨",
+      ru: "Пшеничная мука, дрожжи, кунжут, чернушка",
+      en: "Wheat flour, yeast, sesame, nigella seeds",
+    },
+    description: {
+      uz: "Tandirda yopilgan yangi non — chorak (toʻrtdan bir) qilib beriladi.",
+      ko: "화덕에 구운 신선한 논을 4분의 1 조각으로 드립니다.",
+      ru: "Свежая тандырная лепёшка — четвертинка.",
+      en: "Fresh tandoor bread, served as a quarter loaf.",
+    },
+    price: 1000,
+    photo: photos.chorakNon,
+    keywords: ["chorak", "chorak non", "quarter", "non", "nan", "naan", "bread", "lepyoshka", "четвертинка", "빵"],
+  },
+  {
     id: "patir",
     category: "bread",
     name: { uz: "Patir", ko: "파티르", ru: "Патыр", en: "Patir Bread" },

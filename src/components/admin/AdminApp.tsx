@@ -1,13 +1,16 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { gallery as builtInGallery } from "@/data/gallery";
-import { categories, dishById } from "@/data/menu";
+import { categories, dishById, dishes, type CategoryId, type Dish } from "@/data/menu";
+import { mergeDish, type MenuEdit } from "@/data/menu-edits";
 import { restaurant } from "@/data/restaurant";
-import { LOCALE_COOKIE, isLocale, localeLabels, localeNames, locales, type Locale } from "@/i18n/config";
+import { LOCALE_COOKIE, isLocale, localeLabels, localeNames, locales, type Locale, type Localized } from "@/i18n/config";
 import { ui, type UI } from "@/i18n/ui";
 import { formatPrice } from "@/lib/format";
 import { formatAgo, formatStamp } from "@/lib/intl";
+import { builtInDishes, reloadMenu, useLiveMenu } from "@/lib/menu-live";
 import { ADMIN_PUSH, disablePush, enablePush, readPushStatus, updatePushLanguage, type PushStatus } from "@/lib/push-client";
 import type { Stats } from "@/server/analytics";
 import {
@@ -19,6 +22,7 @@ import {
   ClockIcon,
   GalleryIcon,
   LogoutIcon,
+  MenuIcon,
   MessageIcon,
   PhoneIcon,
   SendIcon,
@@ -72,6 +76,7 @@ export function AdminApp({ initialLang }: { initialLang: Locale }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const visible = useSyncExternalStore(subscribeVisibility, isVisible, () => true);
   const t = ui[lang];
+  useLiveMenu(); // dish names, added dishes and stock list follow the admin's menu changes
 
   const setLang = (next: Locale) => {
     setLangState(next);
@@ -332,6 +337,8 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
       <OrdersPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
 
       <TableHistoryCard t={t} lang={lang} live={live} />
+
+      <MenuCard t={t} lang={lang} live={live} />
 
       <StockCard t={t} lang={lang} live={live} />
 
@@ -730,7 +737,7 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
                 {o.unpriced === o.lines.length ? t.cart.totalByStaff : formatPrice(o.total)}
                 {o.unpriced > 0 && o.unpriced < o.lines.length ? " +" : ""}
               </p>
-              {o.smsStatus !== "cancelled" &&
+              {(o.smsStatus === "sent" || o.smsStatus === "not_configured" || o.acceptedAt !== null) &&
                 (o.acceptedAt !== null ? (
                   <p className={styles.acceptedNote}>
                     <CheckIcon size={15} />
@@ -854,8 +861,301 @@ function TableHistoryCard({ t, lang, live }: { t: UI; lang: Locale; live: boolea
   );
 }
 
+type DishForm = {
+  id?: string;
+  category: CategoryId;
+  name: Localized;
+  description: Localized;
+  price: string;
+  /** undefined = keep, null = remove the uploaded photo, object = new upload. */
+  photo?: { file: string; width: number; height: number } | null;
+  preview: string | null;
+  active: boolean;
+};
+
+const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "" });
+const isUploaded = (src?: string) => Boolean(src?.startsWith("/api/gallery/file/"));
+
+/**
+ * Menu management: edit names, prices, descriptions and photos; add dishes;
+ * hide/show them; delete them (menu.ts dishes can be restored). Past orders
+ * keep their own copy, so nothing here changes them. Stock is in "Food stock".
+ */
+function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
+  const [edits, setEdits] = useState<MenuEdit[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [form, setForm] = useState<DishForm | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const load = () =>
+    getJson<{ edits: MenuEdit[] }>("/api/admin/menu")
+      .then((d) => setEdits(d.edits))
+      .catch(() => {});
+  useEffect(() => {
+    if (live) load();
+  }, [live]);
+  const refresh = () => {
+    load();
+    void reloadMenu(); // the rest of the dashboard (stock list, names) too
+  };
+
+  const byId = new Map((edits ?? []).map((e) => [e.id, e]));
+  // Every dish with its edits (hidden ones too): menu.ts dishes first, then added ones.
+  const rows = [
+    ...builtInDishes().map((base) => ({ base: base as Dish | undefined, edit: byId.get(base.id) })),
+    ...(edits ?? []).filter((e) => e.custom).map((edit) => ({ base: undefined, edit: edit as MenuEdit | undefined })),
+  ].map(({ base, edit }) => ({
+    dish: mergeDish(base, edit && { ...edit, active: true, deleted: false })!,
+    custom: !base,
+    active: edit?.active ?? true,
+    deleted: edit?.deleted ?? false,
+  }));
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter((r) => !r.deleted && (!q || r.dish.name.uz.toLowerCase().includes(q) || r.dish.name[lang].toLowerCase().includes(q)));
+  const deleted = rows.filter((r) => r.deleted);
+
+  const open = (dish?: Dish, active = true) => {
+    setError(null);
+    setForm(
+      dish
+        ? {
+            id: dish.id,
+            category: dish.category,
+            name: { ...dish.name },
+            description: { ...dish.description },
+            price: dish.price === null ? "" : String(dish.price),
+            preview: dish.photo?.src.src ?? null,
+            active,
+          }
+        : { category: "mains", name: blank(), description: blank(), price: "", preview: null, active: true },
+    );
+  };
+
+  const act = async (id: string, action: "activate" | "deactivate" | "restore") => {
+    await postJson(`/api/admin/menu/${encodeURIComponent(id)}`, { action }).catch(() => {});
+    refresh();
+  };
+  const remove = async (id: string) => {
+    if (confirming !== id) {
+      setConfirming(id);
+      return;
+    }
+    setConfirming(null);
+    await fetch(`/api/admin/menu/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    refresh();
+  };
+
+  const pickPhoto = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file || photoBusy) return;
+    setPhotoBusy(true);
+    setError(null);
+    const failure = await uploadMedia(file, "/api/admin/menu/photo", t, () => {}, (body) => {
+      const b = body as { file: string; width: number; height: number; src: string };
+      setForm((f) => f && { ...f, photo: { file: b.file, width: b.width, height: b.height }, preview: b.src });
+    });
+    if (failure) setError(failure);
+    setPhotoBusy(false);
+  };
+
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!form || busy || photoBusy) return;
+    if (!form.name.uz.trim()) {
+      setError(t.admin.menu.nameRequired);
+      return;
+    }
+    const digits = form.price.replace(/\D/g, "");
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await postJson("/api/admin/menu", {
+        id: form.id,
+        category: form.category,
+        name: form.name,
+        description: form.description,
+        price: digits ? Number(digits) : null,
+        ...(form.photo !== undefined ? { photo: form.photo } : {}),
+        active: form.active,
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      setForm(null);
+      refresh();
+    } catch {
+      setError(t.admin.menu.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setText = (field: "name" | "description", l: Locale, value: string) => setForm((f) => f && { ...f, [field]: { ...f[field], [l]: value } });
+  const categoryLabel = (id: CategoryId) => categories.find((c) => c.id === id)?.label[lang] ?? id;
+
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="admin-menu">
+      <h2 id="admin-menu" className={styles.cardTitle}>
+        <MenuIcon size={19} />
+        {t.admin.menu.title}
+      </h2>
+      <p className={styles.muted}>{t.admin.menu.hint}</p>
+      {form ? (
+        <form className={styles.menuForm} onSubmit={save}>
+          <h3 className={styles.subhead}>{form.id ? `${t.admin.menu.edit}: ${form.name.uz}` : t.admin.menu.add}</h3>
+          <fieldset className={styles.menuFields}>
+            <legend>{t.admin.menu.name}</legend>
+            {locales.map((l) => (
+              <label key={l} className={styles.menuField}>
+                <span>{localeNames[l]}</span>
+                <input value={form.name[l]} maxLength={80} required={l === "uz"} lang={l} onChange={(e) => setText("name", l, e.target.value)} />
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className={styles.menuFields}>
+            <legend>{t.admin.menu.description}</legend>
+            {locales.map((l) => (
+              <label key={l} className={styles.menuField}>
+                <span>{localeNames[l]}</span>
+                <textarea value={form.description[l]} maxLength={600} rows={2} lang={l} onChange={(e) => setText("description", l, e.target.value)} />
+              </label>
+            ))}
+          </fieldset>
+          <div className={styles.menuFields}>
+            <label className={styles.menuField}>
+              <span>{t.admin.menu.category}</span>
+              <select value={form.category} onChange={(e) => setForm((f) => f && { ...f, category: e.target.value as CategoryId })}>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label[lang]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.menuField}>
+              <span>{t.admin.menu.price}</span>
+              <input
+                inputMode="numeric"
+                value={form.price}
+                placeholder={t.admin.menu.priceHint}
+                onChange={(e) => setForm((f) => f && { ...f, price: e.target.value.replace(/[^\d,]/g, "") })}
+              />
+            </label>
+          </div>
+          <div className={styles.menuPhotoRow}>
+            {form.preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={form.preview} alt="" className={styles.menuPhoto} />
+            ) : (
+              <span className={styles.menuPhoto} />
+            )}
+            <label className={styles.secondaryBtn} aria-disabled={photoBusy || undefined}>
+              <GalleryIcon size={17} />
+              {photoBusy ? t.admin.menu.uploading : t.admin.menu.choosePhoto}
+              <input type="file" accept={mediaAccept(true)} hidden disabled={photoBusy} onChange={(e) => pickPhoto(e.target.files)} />
+            </label>
+            {isUploaded(form.preview ?? undefined) && (
+              <button type="button" className={styles.linkBtn} onClick={() => setForm((f) => f && { ...f, photo: null, preview: null })}>
+                {t.admin.menu.removePhoto}
+              </button>
+            )}
+          </div>
+          <label className={styles.menuCheck}>
+            <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => f && { ...f, active: e.target.checked })} />
+            {t.admin.menu.on}
+          </label>
+          {error && (
+            <p className={styles.formError} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={styles.menuButtons}>
+            <button type="submit" className={styles.primaryBtn} disabled={busy || photoBusy}>
+              {busy ? t.admin.menu.saving : t.admin.menu.save}
+            </button>
+            <button type="button" className={styles.secondaryBtn} onClick={() => setForm(null)} disabled={busy}>
+              {t.admin.menu.cancel}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className={styles.uploadRow}>
+            <input
+              className={styles.captionInput}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.admin.menu.search}
+              aria-label={t.admin.menu.search}
+            />
+            <button type="button" className={styles.primaryBtn} onClick={() => open()}>
+              {t.admin.menu.add}
+            </button>
+          </div>
+          {edits === null ? (
+            <div className={styles.loadingSmall} aria-busy="true" />
+          ) : shown.length === 0 ? (
+            <p className={styles.muted}>{t.admin.menu.empty}</p>
+          ) : (
+            <ul className={styles.menuList}>
+              {shown.map(({ dish, custom, active }) => (
+                <li key={dish.id} className={styles.menuRow} data-off={!active || undefined}>
+                  {dish.photo ? (
+                    <Image src={dish.photo.src} alt="" width={56} height={42} className={styles.menuThumb} />
+                  ) : (
+                    <span className={styles.menuThumb} />
+                  )}
+                  <span className={styles.stockName}>
+                    <span lang="uz">{dish.name.uz}</span>
+                    <span className={styles.stockAlt}>
+                      {categoryLabel(dish.category)} · {dish.price === null ? t.admin.orders.byStaff : formatPrice(dish.price)}
+                      {custom ? ` · ${t.admin.menu.added}` : ""}
+                      {active ? "" : ` · ${t.admin.menu.off}`}
+                    </span>
+                  </span>
+                  <span className={styles.menuActions}>
+                    <button type="button" className={styles.linkBtn} data-tone="plain" onClick={() => act(dish.id, active ? "deactivate" : "activate")}>
+                      {active ? t.admin.menu.turnOff : t.admin.menu.turnOn}
+                    </button>
+                    <button type="button" className={styles.linkBtn} data-tone="plain" onClick={() => open(dish, active)}>
+                      {t.admin.menu.edit}
+                    </button>
+                    <button type="button" className={styles.linkBtn} onClick={() => remove(dish.id)}>
+                      {confirming === dish.id ? t.admin.menu.confirmRemove : t.admin.menu.remove}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {deleted.length > 0 && (
+            <details className={styles.menuDeleted}>
+              <summary>
+                {t.admin.menu.deleted} ({deleted.length})
+              </summary>
+              <ul className={styles.menuList}>
+                {deleted.map(({ dish }) => (
+                  <li key={dish.id} className={styles.menuRow} data-off>
+                    <span className={styles.stockName}>
+                      <span lang="uz">{dish.name.uz}</span>
+                    </span>
+                    <button type="button" className={styles.linkBtn} data-tone="plain" onClick={() => act(dish.id, "restore")}>
+                      {t.admin.menu.restore}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 type StockMap = Record<string, { qty: number | null; soldOut: boolean }>;
-const allDishes = [...dishById.values()];
 
 /**
  * Food stock: portions left per dish (empty = no limit) and a SOLD OUT switch.
@@ -945,7 +1245,8 @@ function StockCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
   };
 
   const q = query.trim().toLowerCase();
-  const list = q ? allDishes.filter((d) => d.name.uz.toLowerCase().includes(q) || d.name[lang].toLowerCase().includes(q)) : allDishes;
+  // The live menu (added dishes included, hidden ones left out).
+  const list = q ? dishes.filter((d) => d.name.uz.toLowerCase().includes(q) || d.name[lang].toLowerCase().includes(q)) : dishes;
 
   return (
     <section className={`${styles.card} ${styles.wide}`} aria-labelledby="admin-stock">
@@ -1322,53 +1623,120 @@ function DevicesCard({ t, lang, now }: { t: UI; lang: Locale; now: number }) {
 type AdminMedia = { id: string; kind: "photo" | "video"; src: string; thumb: string | null; caption: string; size: number };
 type GalleryData = { uploads: AdminMedia[]; hidden: string[] };
 
+const MB = 1024 * 1024;
+const MEDIA_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+const isHeic = (file: File) => /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+// iPhone/iPad turn HEIC photos into JPEG themselves when HEIC isn't in the list; elsewhere it's offered and converted here.
+const isAppleTouch = () => typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+const mediaAccept = (photosOnly = false) =>
+  (photosOnly ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm") +
+  (isAppleTouch() ? "" : ",image/heic,image/heif,.heic,.heif");
+
+/** HEIC → JPEG in the browser (works where the browser can show HEIC, e.g. Safari); null if it can't. */
+async function heicToJpeg(file: File): Promise<Blob | null> {
+  const draw = (source: CanvasImageSource, w: number, h: number) => {
+    const scale = Math.min(1, 4096 / Math.max(w, h)); // phone canvas limits; the server resizes to 1600 px anyway
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  };
+  try {
+    const bitmap = await createImageBitmap(file);
+    return await draw(bitmap, bitmap.width, bitmap.height);
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new window.Image(); // (Image is next/image here)
+      img.src = url;
+      await img.decode();
+      return await draw(img, img.naturalWidth, img.naturalHeight);
+    } catch {
+      return null;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+/**
+ * Uploads one photo/video as the raw request body with upload progress (XMLHttpRequest — fetch has none).
+ * Returns null when done, or the message to show. `onDone` gets the server's reply.
+ */
+async function uploadMedia(file: File, url: string, t: UI, onProgress: (p: number) => void, onDone?: (body: unknown) => void): Promise<string | null> {
+  let body: Blob = file;
+  let type = file.type || MEDIA_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] || "";
+  if (isHeic(file)) {
+    const jpeg = await heicToJpeg(file);
+    if (!jpeg) return t.admin.gallery.heic;
+    body = jpeg;
+    type = "image/jpeg";
+  }
+  if (!type) return t.admin.gallery.badType;
+  if (body.size > (type.startsWith("video/") ? 95 : 40) * MB) return t.admin.gallery.tooLarge;
+  const reply = await new Promise<{ status: number; json: { error?: string } | null }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Content-Type", type);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let json = null;
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {}
+      resolve({ status: xhr.status, json });
+    };
+    xhr.onerror = xhr.onabort = () => resolve({ status: 0, json: null });
+    xhr.send(body);
+  });
+  if (reply.status === 201) {
+    onDone?.(reply.json);
+    return null;
+  }
+  const code = reply.json?.error;
+  return reply.status === 413 ? t.admin.gallery.tooLarge : code === "unsupported_type" || code === "unreadable_image" ? t.admin.gallery.badType : t.admin.gallery.failed;
+}
+
+type UploadItem = { key: number; file: File; caption: string; status: "waiting" | "uploading" | "done" | "failed"; progress: number; error?: string };
+
 function GalleryCard({ t }: { t: UI }) {
   const [data, setData] = useState<GalleryData | null>(null);
   const [caption, setCaption] = useState("");
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [queue, setQueue] = useState<UploadItem[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve()); // one upload at a time, in order
+  const nextKey = useRef(0);
   const load = () => getJson<GalleryData>("/api/admin/gallery").then(setData).catch(() => {});
   useEffect(() => {
     load();
   }, []);
 
-  // One file at a time, streamed as the request body (no big uploads held in memory anywhere).
-  const upload = async (files: FileList | null) => {
+  const patch = (key: number, change: Partial<UploadItem>) => setQueue((q) => q.map((i) => (i.key === key ? { ...i, ...change } : i)));
+
+  // Any number of files: each is streamed on its own (nothing big held in memory), with its progress;
+  // a failed one can be retried. Every finished upload shows in the list — and the Gallery page — at once.
+  const enqueue = (items: UploadItem[]) => {
+    chain.current = chain.current.then(async () => {
+      for (const item of items) {
+        patch(item.key, { status: "uploading", progress: 0, error: undefined });
+        const error = await uploadMedia(item.file, `/api/admin/gallery?caption=${encodeURIComponent(item.caption)}`, t, (p) => patch(item.key, { progress: p }));
+        patch(item.key, error ? { status: "failed", error } : { status: "done", progress: 1 });
+        if (!error) load();
+      }
+    });
+  };
+
+  const pick = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    setError(null);
-    const list = Array.from(files);
-    for (let i = 0; i < list.length; i++) {
-      setProgress({ done: i + 1, total: list.length });
-      const file = list[i];
-      // Same limits as the server, checked before anything is sent.
-      if (file.size > (file.type.startsWith("video/") ? 60 : 15) * 1024 * 1024) {
-        setError(`${file.name}: ${t.admin.gallery.tooLarge}`);
-        continue;
-      }
-      try {
-        const response = await fetch(`/api/admin/gallery?caption=${encodeURIComponent(caption.trim())}`, {
-          method: "POST",
-          headers: { "Content-Type": file.type || "application/octet-stream" },
-          body: file,
-        });
-        if (!response.ok) {
-          const code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
-          setError(
-            `${file.name}: ${
-              response.status === 413 ? t.admin.gallery.tooLarge : code === "unsupported_type" || code === "unreadable_image" ? t.admin.gallery.badType : t.admin.gallery.failed
-            }`,
-          );
-        }
-      } catch {
-        setError(`${file.name}: ${t.admin.gallery.failed}`);
-      }
-    }
-    setProgress(null);
+    const items: UploadItem[] = Array.from(files).map((file) => ({ key: nextKey.current++, file, caption: caption.trim(), status: "waiting", progress: 0 }));
+    setQueue((q) => [...q.filter((i) => i.status !== "done"), ...items]);
     setCaption("");
     if (fileRef.current) fileRef.current.value = "";
-    load();
+    enqueue(items);
   };
 
   const remove = async (id: string) => {
@@ -1401,25 +1769,46 @@ function GalleryCard({ t }: { t: UI }) {
           placeholder={t.admin.gallery.caption}
           aria-label={t.admin.gallery.caption}
         />
-        <label className={styles.primaryBtn} aria-disabled={progress !== null || undefined}>
+        <label className={styles.primaryBtn}>
           <GalleryIcon size={18} />
-          {progress ? t.admin.gallery.uploading(progress.done, progress.total) : t.admin.gallery.upload}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
-            multiple
-            hidden
-            disabled={progress !== null}
-            onChange={(e) => upload(e.target.files)}
-          />
+          {t.admin.gallery.upload}
+          <input ref={fileRef} type="file" accept={mediaAccept()} multiple hidden onChange={(e) => pick(e.target.files)} />
         </label>
       </div>
       <p className={styles.muted}>{t.admin.gallery.limits}</p>
-      {error && (
-        <p className={styles.formError} role="alert">
-          {error}
-        </p>
+      {queue.length > 0 && (
+        <ul className={styles.uploadQueue}>
+          {queue.map((i) => (
+            <li key={i.key} className={styles.uploadItem} data-status={i.status}>
+              <span className={styles.uploadName}>{i.file.name}</span>
+              {i.status === "failed" ? (
+                <>
+                  <span className={styles.uploadError}>{i.error}</span>
+                  <button
+                    type="button"
+                    className={styles.linkBtn}
+                    onClick={() => {
+                      patch(i.key, { status: "waiting", error: undefined, progress: 0 });
+                      enqueue([i]);
+                    }}
+                  >
+                    {t.admin.gallery.retry}
+                  </button>
+                </>
+              ) : i.status === "done" ? (
+                <span className={styles.uploadDone}>
+                  <CheckIcon size={14} />
+                  {t.admin.gallery.done}
+                </span>
+              ) : (
+                <>
+                  <progress className={styles.uploadBar} max={1} value={i.progress} />
+                  <span className={styles.uploadPct}>{Math.round(i.progress * 100)}%</span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
       {data === null ? (
         <div className={styles.loadingSmall} aria-busy="true" />
