@@ -256,18 +256,18 @@ function acceptSafely(id: number) {
 /** The SMS that tells the kitchen an order is cancelled (fixed text for the staff). */
 export const cancelText = (order: Order) => `BUYURTMA BEKOR QILINMOQDA! Order ID: #${order.number}. Mijoz buyurtmani bekor qilmoqchi.`;
 
-/** How the kitchen was told: by the server's SMS provider, or — "not_configured"/"failed" — the guest's own SMS app. */
+/** How the kitchen was told: by the server ("sent", see `via`), or — "not_configured"/"failed" — the guest's own SMS app. */
 export type KitchenNotice = "sent" | "failed" | "not_configured";
 
 export type CancelResult =
-  | { order: Order; changed: boolean; kitchen: KitchenNotice | null; text: string | null }
+  | { order: Order; changed: boolean; kitchen: KitchenNotice | null; text: string | null; via?: "telegram" | "sms" }
   | "not_found"
   | "not_cancellable"
   | "too_late";
 
 /**
  * The one cancellation service for SMS and Telegram orders (only the guest's browser knows the request id).
- * An order the kitchen has can be cancelled within 3 minutes of being placed, then the kitchen gets one SMS;
+ * An order the kitchen has can be cancelled within 3 minutes of being placed, then the kitchen is told once;
  * after that it's refused ("too_late") and nothing is sent. An order that never reached the kitchen (its
  * sending failed) can be cancelled any time and needs no SMS. One atomic update decides, so a double tap or
  * two devices can't cancel twice or send two SMS. The cancelled order stays on the admin list.
@@ -297,11 +297,21 @@ export async function cancelOrder(requestId: string, now = Date.now()): Promise<
   const order = toOrder({ ...row, sms_status: "cancelled" });
   if (!delivered) return { order, changed: true, kitchen: null, text: null };
   const text = cancelText(order);
+  // The kitchen hears it where it got the order: a Telegram order in the Telegram chat (if that fails,
+  // by SMS); an SMS order by SMS. No server SMS: the guest's SMS app (the guest taps Send).
+  if (row.channel === "telegram" && telegramReady()) {
+    try {
+      await sendTelegram(text);
+      return { order, changed: true, kitchen: "sent", text, via: "telegram" };
+    } catch (error) {
+      console.error(`[orders] cancellation Telegram message for order #${order.id} failed:`, error);
+    }
+  }
   let kitchen: KitchenNotice = "not_configured";
   if (smsProvider()) {
     try {
       await sendSms(kitchenNumber(), text);
-      kitchen = "sent";
+      return { order, changed: true, kitchen: "sent", text, via: "sms" };
     } catch (error) {
       console.error(`[orders] cancellation SMS for order #${order.id} failed:`, error);
       kitchen = "failed"; // the guest's SMS app sends it instead

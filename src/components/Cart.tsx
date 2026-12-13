@@ -158,9 +158,9 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null); // the order being cancelled
-  const [cancelNote, setCancelNote] = useState<{ text: string; ok: boolean } | null>(null); // "Order #n was cancelled" (or why not)
+  // "Order #n was cancelled" (or why not); `sms`: the kitchen's cancellation SMS, for the guest to send with a tap
+  const [cancelNote, setCancelNote] = useState<{ text: string; ok: boolean; sms?: string } | null>(null);
   const [now, setNow] = useState(0); // the server's time, ticking while an order can still be cancelled
-  const cancelSmsOpened = useRef(new Set<string>()); // orders whose cancellation SMS app was already opened
   const [phone, setPhone] = useState(""); // optional, remembered on this device for 2 hours
   const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 days
   const [checking, setChecking] = useState(false); // restaurant Wi-Fi check after "Order"
@@ -179,7 +179,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (open && phase !== "done") {
       setPhase("cart");
       setError(null);
-      setCancelNote(null);
+      setCancelNote((n) => (n?.sms ? n : null)); // a cancellation SMS not sent yet stays on offer
       setChannel(null);
     }
   }
@@ -426,8 +426,9 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   };
 
   // "Cancel order" (SMS and Telegram orders alike): the server decides — within 3 minutes of the order
-  // once the kitchen has it, then the kitchen is told by SMS (by the server, or from this phone's SMS
-  // app, opened once). Later it's refused. The dishes stay in the cart unless it was already cleared.
+  // once the kitchen has it, then the server tells the kitchen (Telegram chat or SMS) or, without a server
+  // SMS, the guest sends the SMS with a tap on "Send by SMS" (browsers block an SMS app the page opens by
+  // itself after a request). Later it's refused. The dishes stay in the cart unless it was already cleared.
   const cancelOrder = async (target: { requestId: string; number: number }) => {
     if (sending.current) return;
     const onResult = requestId.current === target.requestId && result !== null;
@@ -442,7 +443,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId: target.requestId }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string; changed?: boolean; kitchen?: string | null; text?: string | null };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; changed?: boolean; kitchen?: string | null; text?: string | null; via?: string | null };
       if (response.status === 409 && data.error === "too_late") {
         fail(t.cart.tooLate);
         return;
@@ -452,20 +453,13 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         fail(t.cart.cancelFailed);
         return;
       }
-      let note = t.cart.cancelled(target.number);
+      let note: { text: string; ok: boolean; sms?: string } = { text: t.cart.cancelled(target.number), ok: true };
       if (data.changed && data.text) {
-        if (data.kitchen === "sent") note = t.cart.cancelledKitchen(target.number);
-        else if (!cancelSmsOpened.current.has(target.requestId)) {
-          cancelSmsOpened.current.add(target.requestId);
-          const link = document.createElement("a"); // a link click, so the menu stays open behind the SMS app
-          link.href = smsLink(data.text);
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          note = t.cart.cancelledSms(target.number);
-        }
+        if (data.kitchen === "sent") {
+          note.text = data.via === "telegram" ? t.cart.cancelledTelegram(target.number) : t.cart.cancelledKitchen(target.number);
+        } else note = { text: t.cart.cancelledSms(target.number), ok: true, sms: data.text };
       }
-      setCancelNote({ text: note, ok: true });
+      setCancelNote(note);
       setHistory((h) => {
         const next = h.map((e) => (e.requestId === target.requestId ? { ...e, status: "cancelled" } : e));
         writeHistory(next);
@@ -540,10 +534,21 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         </header>
 
         {phase === "cart" && cancelNote !== null && (
-          <p className={styles.notice} role={cancelNote.ok ? "status" : "alert"} data-tone={cancelNote.ok ? undefined : "warn"}>
-            {cancelNote.ok ? <CheckIcon size={17} /> : <MessageIcon size={17} />}
-            {cancelNote.text}
-          </p>
+          <>
+            <p className={styles.notice} role={cancelNote.ok ? "status" : "alert"} data-tone={cancelNote.ok ? undefined : "warn"}>
+              {cancelNote.ok ? <CheckIcon size={17} /> : <MessageIcon size={17} />}
+              {cancelNote.text}
+            </p>
+            {cancelNote.sms && (
+              // The guest's own tap opens the SMS app (no browser prompt or block), with the kitchen's text.
+              <div className={styles.noticeAction}>
+                <a href={smsLink(cancelNote.sms)} className={styles.primary}>
+                  <MessageIcon size={19} />
+                  {t.cart.sendSms}
+                </a>
+              </div>
+            )}
+          </>
         )}
 
         {phase === "done" && result ? (

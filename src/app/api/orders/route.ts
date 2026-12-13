@@ -102,8 +102,9 @@ export async function POST(request: NextRequest) {
 
 /**
  * The guest cancels their order: { requestId } (only their browser knows it). SMS and Telegram orders
- * alike: within 3 minutes of being placed once the kitchen has it (then the kitchen gets one SMS —
- * "kitchen": "sent", or the guest's SMS app sends `text`), any time if it never reached the kitchen.
+ * alike: within 3 minutes of being placed once the kitchen has it (then the kitchen is told once —
+ * "kitchen": "sent" by the server, "via" the order's Telegram chat or SMS; else the guest's SMS app
+ * sends `text`), any time if it never reached the kitchen.
  * Later: 409 "too_late", nothing sent. A cancelled order is never sent to the kitchen afterwards.
  */
 export async function DELETE(request: NextRequest) {
@@ -117,9 +118,9 @@ export async function DELETE(request: NextRequest) {
     if (result === "not_found") return errorResponse(404, "not_found");
     if (result === "not_cancellable") return errorResponse(409, "not_cancellable");
     if (result === "too_late") return errorResponse(409, "too_late");
-    const { order, changed, kitchen, text } = result;
+    const { order, changed, kitchen, text, via = null } = result;
     if (changed) after(() => notifyAdmins({ kind: "cancel", id: order.id, number: order.number, table: order.table }));
-    return json({ order: { id: order.id, number: order.number }, cancelled: true, changed, kitchen, text });
+    return json({ order: { id: order.id, number: order.number }, cancelled: true, changed, kitchen, text, via });
   } catch (error) {
     console.error("[api/orders]", error);
     return errorResponse(503, "unavailable");

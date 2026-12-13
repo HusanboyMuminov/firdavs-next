@@ -21,13 +21,34 @@ export class CloudError extends Error {
   }
 }
 
+/** A value as pasted: surrounding quotes, and a copied "CLOUDINARY_URL=" in front, are tolerated. */
+const env = (name: string) => process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^CLOUDINARY_URL=/, "").trim() || undefined;
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+/** Real names, keys and secrets are letters, digits, "-" and "_"; the console's template ("<api_key>") isn't one. */
+const usable = (v: string) => /^[A-Za-z0-9_-]+$/.test(v) && !/^(your[_-]?)?(api[_-]?key|api[_-]?secret|cloud[_-]?name)$/i.test(v);
+let warned = false;
+
 export function cloudConfig(): Config | null {
-  let cloud = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  let key = process.env.CLOUDINARY_API_KEY?.trim();
-  let secret = process.env.CLOUDINARY_API_SECRET?.trim();
-  const url = /^cloudinary:\/\/([^:]+):([^@]+)@([^/?#\s]+)/.exec(process.env.CLOUDINARY_URL?.trim() ?? "");
-  if (url) [key, secret, cloud] = [decodeURIComponent(url[1]), decodeURIComponent(url[2]), url[3]];
-  if (!cloud || !key || !secret) return null;
+  let cloud = env("CLOUDINARY_CLOUD_NAME");
+  let key = env("CLOUDINARY_API_KEY");
+  let secret = env("CLOUDINARY_API_SECRET");
+  const raw = env("CLOUDINARY_URL");
+  const url = /^cloudinary:\/\/([^:]+):([^@]+)@([^/?#\s]+)/.exec(raw ?? "");
+  if (url) [key, secret, cloud] = [decode(url[1]), decode(url[2]), url[3]];
+  if (!cloud || !key || !secret || ![cloud, key, secret].every(usable)) {
+    // Set, but not usable (e.g. "<api_key>:<api_secret>" left in): no uploads, and say why — never the values.
+    if ((raw || cloud || key || secret) && !warned) {
+      warned = true;
+      console.warn("[media] Cloudinary is not set up correctly: CLOUDINARY_URL must be cloudinary://<api_key>:<api_secret>@<cloud_name> with the real API key and secret (Cloudinary console → API Keys). Uploads are refused until then.");
+    }
+    return null;
+  }
   const folder = (process.env.CLOUDINARY_FOLDER?.trim() || "firdavs").replace(/[^A-Za-z0-9_/-]/g, "").replace(/^\/+|\/+$/g, "") || "firdavs";
   // CLOUDINARY_API_URL: tests only (a local stand-in for the API).
   const api = (process.env.CLOUDINARY_API_URL?.trim() || "https://api.cloudinary.com").replace(/\/+$/, "");
