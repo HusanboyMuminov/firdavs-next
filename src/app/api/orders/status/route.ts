@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     return errorResponse(400, "invalid_request");
   }
   try {
-    return json({ orders: guestOrders(ids as string[]) });
+    return json({ orders: guestOrders(ids as string[]), now: Date.now() }); // now: the server's clock (cancel window)
   } catch (error) {
     console.error("[api/orders/status]", error);
     return errorResponse(503, "unavailable");

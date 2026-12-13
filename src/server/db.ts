@@ -126,6 +126,13 @@ CREATE TABLE IF NOT EXISTS gallery_media (
   caption    TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
+-- Files the admin uploaded (Cloudinary URL or local file name), until the cleanup has looked at them:
+-- one that no gallery item and no dish uses a day later (e.g. a dish photo whose form was never saved)
+-- is deleted. Only files listed here are ever cleaned up — never older or unknown ones.
+CREATE TABLE IF NOT EXISTS media_uploads (
+  ref        TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
 -- Built-in gallery photos an admin removed from the gallery.
 CREATE TABLE IF NOT EXISTS gallery_hidden (
   item_id TEXT PRIMARY KEY

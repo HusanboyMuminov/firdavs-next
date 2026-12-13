@@ -87,6 +87,8 @@ export async function POST(request: NextRequest) {
         channel: order.channel,
         sms, // delivery status of the chosen channel
         text: orderText(order),
+        now: Date.now(), // the server's clock, for the 3-minute cancel window
+
       },
       duplicate ? 200 : 201,
     );
@@ -99,8 +101,10 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Cancels a saved order that never reached the kitchen: { requestId }. Only the
- * guest's browser knows that id. A cancelled order is never sent by SMS.
+ * The guest cancels their order: { requestId } (only their browser knows it). SMS and Telegram orders
+ * alike: within 3 minutes of being placed once the kitchen has it (then the kitchen gets one SMS —
+ * "kitchen": "sent", or the guest's SMS app sends `text`), any time if it never reached the kitchen.
+ * Later: 409 "too_late", nothing sent. A cancelled order is never sent to the kitchen afterwards.
  */
 export async function DELETE(request: NextRequest) {
   if (!isSameOrigin(request)) return errorResponse(403, "forbidden");
@@ -109,12 +113,13 @@ export async function DELETE(request: NextRequest) {
   if (!cancelLimiter.take(clientIp(request))) return errorResponse(429, "rate_limited");
 
   try {
-    const result = cancelOrder(requestId);
+    const result = await cancelOrder(requestId);
     if (result === "not_found") return errorResponse(404, "not_found");
     if (result === "not_cancellable") return errorResponse(409, "not_cancellable");
-    const { order, changed } = result;
+    if (result === "too_late") return errorResponse(409, "too_late");
+    const { order, changed, kitchen, text } = result;
     if (changed) after(() => notifyAdmins({ kind: "cancel", id: order.id, number: order.number, table: order.table }));
-    return json({ order: { id: order.id, number: order.number }, cancelled: true });
+    return json({ order: { id: order.id, number: order.number }, cancelled: true, changed, kitchen, text });
   } catch (error) {
     console.error("[api/orders]", error);
     return errorResponse(503, "unavailable");

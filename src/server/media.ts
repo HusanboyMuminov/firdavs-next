@@ -208,9 +208,20 @@ export async function replaceMedia(id: string, body: ReadableStream<Uint8Array>,
 
 /**
  * Streams one upload to storage (photos resized to 1600 px) without listing it anywhere — the
- * caller saves the reference. "menu" (dish photos) refuses videos.
+ * caller saves the reference. "menu" (dish photos) refuses videos. Every stored file is recorded
+ * for the orphan cleanup (see cleanOrphans), so one that's never saved doesn't stay forever.
  */
 export async function storeUpload(body: ReadableStream<Uint8Array>, mime: string, purpose: "gallery" | "menu"): Promise<StoredUpload> {
+  const u = await storeFile(body, mime, purpose);
+  try {
+    getDb().prepare("INSERT OR IGNORE INTO media_uploads (ref, created_at) VALUES (?, ?)").run(u.file, Date.now());
+  } catch (error) {
+    console.error("[media] couldn't record the upload for cleanup:", error); // the upload itself is fine
+  }
+  return u;
+}
+
+async function storeFile(body: ReadableStream<Uint8Array>, mime: string, purpose: "gallery" | "menu"): Promise<StoredUpload> {
   const type = TYPES[mime];
   if (!type || (purpose === "menu" && type.kind !== "photo")) {
     await body.cancel().catch(() => {});
@@ -366,19 +377,60 @@ function isReferenced(ref: string): boolean {
  * Deletes a stored file once no gallery item and no dish refers to it any more. Only files this site
  * uploaded are ever touched. Never throws — a file that can't be deleted just stays.
  */
-export async function releaseMedia(ref: string | null | undefined): Promise<void> {
-  if (!ref || isReferenced(ref)) return;
+export async function releaseMedia(ref: string | null | undefined): Promise<boolean> {
+  if (!ref || isReferenced(ref)) return false;
+  let gone = false;
   try {
     if (isCloudUrl(ref)) {
       const cfg = cloudConfig();
       const asset = cfg && cloudAssetOf(cfg, ref);
-      if (asset && !(await cloudDestroy(cfg, asset.type, asset.publicId))) console.warn("[media] Cloudinary didn't delete", asset.publicId);
+      if (asset) {
+        gone = await cloudDestroy(cfg, asset.type, asset.publicId);
+        if (!gone) console.warn("[media] Cloudinary didn't delete", asset.publicId);
+      }
     } else if (LOCAL_NAME.test(ref)) {
       for (const name of new Set([ref, ref.replace(/\.jpg$/, "-t.jpg")])) fs.rmSync(mediaPath(name), { force: true });
+      gone = true;
     }
   } catch (error) {
     console.error("[media] couldn't delete", ref, error instanceof Error ? error.message : error);
   }
+  if (gone) getDb().prepare("DELETE FROM media_uploads WHERE ref = ?").run(ref);
+  return gone;
+}
+
+/** An upload nothing uses this long after it was made is an orphan (a day: no form stays open that long). */
+export const ORPHAN_AFTER_MS = 24 * 60 * 60_000;
+
+/**
+ * Deletes orphan uploads — files uploaded at least a day ago that no gallery item and no dish uses
+ * (e.g. a dish photo whose form was closed without saving). Only files recorded at upload time are
+ * considered, so files from before, or a database that was lost and started over, never cause a
+ * deletion. Files in use are only taken off the list (deleting them stays with replace/delete).
+ */
+export async function cleanOrphans(now = Date.now()): Promise<{ deleted: number; inUse: number }> {
+  const db = getDb();
+  const due = db.prepare("SELECT ref FROM media_uploads WHERE created_at <= ?").all(now - ORPHAN_AFTER_MS) as { ref: string }[];
+  let deleted = 0;
+  let inUse = 0;
+  for (const { ref } of due) {
+    if (isReferenced(ref)) {
+      db.prepare("DELETE FROM media_uploads WHERE ref = ?").run(ref);
+      inUse++;
+    } else if (await releaseMedia(ref)) deleted++; // couldn't delete: tried again next time
+  }
+  if (deleted) console.info(`[media] deleted ${deleted} unused upload(s)`);
+  return { deleted, inUse };
+}
+
+// The cleanup runs a few minutes after start and then every 6 hours (never during a build).
+type Sweep = typeof globalThis & { __firdavsOrphanSweep?: boolean };
+if (!(globalThis as Sweep).__firdavsOrphanSweep && process.env.NEXT_PHASE !== "phase-production-build") {
+  (globalThis as Sweep).__firdavsOrphanSweep = true;
+  const sweep = () => void cleanOrphans().catch((error) => console.error("[media] cleanup failed:", error));
+  // MEDIA_CLEANUP_DELAY_MS: tests only.
+  setTimeout(sweep, Number(process.env.MEDIA_CLEANUP_DELAY_MS) || 3 * 60_000).unref?.();
+  setInterval(sweep, 6 * 60 * 60_000).unref?.();
 }
 
 type GlobalWithMigration = typeof globalThis & { __firdavsMediaMigration?: Promise<void> };

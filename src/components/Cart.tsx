@@ -7,7 +7,8 @@ import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
 import { formatStamp } from "@/lib/intl";
 import { trackOrder } from "@/lib/notifications";
 import { orderTypeOf, tablesOf, type OrderType } from "@/lib/order-type";
-import { readHistory, readPhone, rememberOrder, rememberPhone, writeHistory, type HistoryEntry } from "@/lib/order-history";
+import { CANCEL_WINDOW_MS, cancelState } from "@/lib/order-cancel";
+import { readHistory, readPhone, rememberOrder, rememberPhone, serverNow, syncServerClock, writeHistory, type HistoryEntry } from "@/lib/order-history";
 import { availableOf, refreshStock, SHOW_LEFT_AT, useStock } from "@/lib/stock";
 import { useApp } from "./AppContext";
 import { BagIcon, CheckIcon, CloseIcon, CopyIcon, DineIcon, MessageIcon, MinusIcon, PlusIcon, TelegramIcon, TrashIcon } from "./icons";
@@ -28,6 +29,16 @@ type Result = {
   /** Delivery status of the chosen channel (SMS or Telegram bot). */
   sms: "sent" | "failed" | "not_configured" | "pending";
   text: string;
+  /** The server's clock when it answered. */
+  now?: number;
+  /** This order's request id (only this browser knows it). */
+  requestId?: string;
+};
+
+/** Time left to cancel, "2:05". */
+const left = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
 /** Tables 1–14 only: no 0, signs, decimals, letters, leading zeros or empty input. */
@@ -75,16 +86,30 @@ function smsLink(body: string): string {
   return `sms:${restaurant.orderPhone}${ios ? "&" : "?"}body=${encodeURIComponent(body)}`;
 }
 
-/** Floating cart button (hidden while the cart is empty). */
+/**
+ * Floating cart button — hidden while the cart is empty, except while one of this device's orders can
+ * still be cancelled (3 minutes): the cart sheet lists it with "Cancel order", also after a reload.
+ */
 export function CartButton({ onOpen }: { onOpen: () => void }) {
   const { t } = useApp();
   const { count, ready } = useCart();
-  if (!ready || count === 0) return null;
+  const [cancellable, setCancellable] = useState(false);
+  useEffect(() => {
+    if (count > 0) return;
+    const check = () => setCancellable(readHistory().some((e) => cancelState(e, serverNow()) === "window"));
+    const first = setTimeout(check, 0);
+    const timer = setInterval(check, 5000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [count]);
+  if (!ready || (count === 0 && !cancellable)) return null;
   return (
     <button type="button" className={styles.fab} onClick={onOpen} aria-label={t.cart.open(count)}>
       <BagIcon size={21} />
       <span className={styles.fabLabel}>{t.cart.button}</span>
-      <span className={styles.fabCount}>{count > 99 ? "99+" : count}</span>
+      {count > 0 && <span className={styles.fabCount}>{count > 99 ? "99+" : count}</span>}
     </button>
   );
 }
@@ -132,8 +157,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelledId, setCancelledId] = useState<number | null>(null); // "Order #n was cancelled" notice
+  const [cancelling, setCancelling] = useState<string | null>(null); // the order being cancelled
+  const [cancelNote, setCancelNote] = useState<{ text: string; ok: boolean } | null>(null); // "Order #n was cancelled" (or why not)
+  const [now, setNow] = useState(0); // the server's time, ticking while an order can still be cancelled
+  const cancelSmsOpened = useRef(new Set<string>()); // orders whose cancellation SMS app was already opened
   const [phone, setPhone] = useState(""); // optional, remembered on this device for 2 hours
   const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 days
   const [checking, setChecking] = useState(false); // restaurant Wi-Fi check after "Order"
@@ -152,7 +179,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (open && phase !== "done") {
       setPhase("cart");
       setError(null);
-      setCancelledId(null);
+      setCancelNote(null);
       setChannel(null);
     }
   }
@@ -174,9 +201,11 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requestIds: saved.map((e) => e.requestId) }),
     })
-      .then((r) => (r.ok ? (r.json() as Promise<{ orders: HistoryEntry[] }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ orders: HistoryEntry[]; now?: number }>) : null))
       .then((data) => {
         if (cancelled || !data) return;
+        syncServerClock(data.now);
+        setNow(serverNow());
         // The server only reports the last 2 days: anything it no longer knows is dropped.
         const byId = new Map(data.orders.map((o) => [o.requestId, o]));
         const next = saved.filter((e) => byId.has(e.requestId)).map((e) => ({ ...e, ...byId.get(e.requestId)! }));
@@ -188,6 +217,20 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       cancelled = true;
     };
   }, [open]);
+
+  // A one-second clock while one of this device's orders may still be cancelled (3 minutes from the
+  // server's order time — reloading the page doesn't give more time).
+  const watching = open && [...(result ? [result.order.createdAt] : []), ...history.map((e) => e.createdAt)].some((at) => at + CANCEL_WINDOW_MS > now);
+  useEffect(() => {
+    if (!watching) return;
+    const tick = () => setNow(serverNow());
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [watching]);
 
   // Mirror `open` onto the native <dialog>.
   useEffect(() => {
@@ -219,7 +262,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     e.preventDefault();
     if (checking) return;
     setError(null);
-    setCancelledId(null);
+    setCancelNote(null);
     setChecking(true);
     const allowed = await onRestaurantWifi();
     setChecking(false);
@@ -331,7 +374,9 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         if (!again.ok) break;
         data = (await again.json()) as Result;
       }
-      setResult(data);
+      syncServerClock(data.now);
+      setNow(serverNow());
+      setResult({ ...data, requestId: id ?? undefined });
       setCopied(false);
       setPhase("done");
       trackOrder(id); // so "Your order has been accepted" can reach this device
@@ -380,39 +425,83 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     }
   };
 
-  // Cancels the saved order (its SMS never went out): the server marks it
-  // cancelled so it can't be sent later. The dishes stay in the cart.
-  const cancelOrder = async () => {
-    if (!result || !requestId.current || sending.current) return;
+  // "Cancel order" (SMS and Telegram orders alike): the server decides — within 3 minutes of the order
+  // once the kitchen has it, then the kitchen is told by SMS (by the server, or from this phone's SMS
+  // app, opened once). Later it's refused. The dishes stay in the cart unless it was already cleared.
+  const cancelOrder = async (target: { requestId: string; number: number }) => {
+    if (sending.current) return;
+    const onResult = requestId.current === target.requestId && result !== null;
     sending.current = true;
-    setCancelling(true);
+    setCancelling(target.requestId);
     setError(null);
+    setCancelNote(null);
+    const fail = (text: string) => (onResult ? setError(text) : setCancelNote({ text, ok: false }));
     try {
       const response = await fetch("/api/orders", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: requestId.current }),
+        body: JSON.stringify({ requestId: target.requestId }),
       });
-      // 404: the server has no such order, so there is nothing left to send either.
-      if (!response.ok && response.status !== 404) {
-        setError(t.cart.cancelFailed);
+      const data = (await response.json().catch(() => ({}))) as { error?: string; changed?: boolean; kitchen?: string | null; text?: string | null };
+      if (response.status === 409 && data.error === "too_late") {
+        fail(t.cart.tooLate);
         return;
       }
-      setCancelledId(result.order.number);
+      // 404: the server has no such order, so there is nothing left to send either.
+      if (!response.ok && response.status !== 404) {
+        fail(t.cart.cancelFailed);
+        return;
+      }
+      let note = t.cart.cancelled(target.number);
+      if (data.changed && data.text) {
+        if (data.kitchen === "sent") note = t.cart.cancelledKitchen(target.number);
+        else if (!cancelSmsOpened.current.has(target.requestId)) {
+          cancelSmsOpened.current.add(target.requestId);
+          const link = document.createElement("a"); // a link click, so the menu stays open behind the SMS app
+          link.href = smsLink(data.text);
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          note = t.cart.cancelledSms(target.number);
+        }
+      }
+      setCancelNote({ text: note, ok: true });
       setHistory((h) => {
-        const next = h.map((e) => (e.requestId === requestId.current ? { ...e, status: "cancelled" } : e));
+        const next = h.map((e) => (e.requestId === target.requestId ? { ...e, status: "cancelled" } : e));
         writeHistory(next);
         return next;
       });
-      setResult(null);
-      requestId.current = null;
-      setPhase("cart");
+      if (onResult) {
+        setResult(null);
+        requestId.current = null;
+        setPhase("cart");
+      }
     } catch {
-      setError(t.cart.offline);
+      fail(t.cart.offline);
     } finally {
       sending.current = false;
-      setCancelling(false);
+      setCancelling(null);
     }
+  };
+
+  /** The result screen's "Cancel order" (with the time left), or — once 3 minutes have passed — why not. */
+  const cancelButton = (r: Result) => {
+    const state = cancelState({ channel: r.channel, status: r.sms, createdAt: r.order.createdAt }, now);
+    if (state === "closed") return null;
+    if (state === "late") return <p className={styles.cancelLate}>{t.cart.tooLate}</p>;
+    const busyHere = Boolean(r.requestId) && cancelling === r.requestId;
+    return (
+      <button
+        type="button"
+        className={styles.cancel}
+        onClick={() => r.requestId && void cancelOrder({ requestId: r.requestId, number: r.order.number })}
+        disabled={Boolean(cancelling) || busy}
+        aria-busy={busyHere || undefined}
+      >
+        {busyHere ? t.cart.cancelling : t.cart.cancelOrder}
+        {!busyHere && state === "window" && now > 0 && <span className={styles.cancelLeft}>{left(r.order.createdAt + CANCEL_WINDOW_MS - now)}</span>}
+      </button>
+    );
   };
 
   const finish = () => {
@@ -450,23 +539,30 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </button>
         </header>
 
-        {phase === "cart" && cancelledId !== null && (
-          <p className={styles.notice} role="status">
-            <CheckIcon size={17} />
-            {t.cart.cancelled(cancelledId)}
+        {phase === "cart" && cancelNote !== null && (
+          <p className={styles.notice} role={cancelNote.ok ? "status" : "alert"} data-tone={cancelNote.ok ? undefined : "warn"}>
+            {cancelNote.ok ? <CheckIcon size={17} /> : <MessageIcon size={17} />}
+            {cancelNote.text}
           </p>
         )}
 
         {phase === "done" && result ? (
           <div className={styles.flow} role="status">
-            {receivedBySms(result.channel, result.sms) ? (
-              // The server saved the order; the guest's SMS app (already opened) sends it.
+            {result.channel !== "telegram" && (receivedBySms(result.channel, result.sms) || result.sms === "sent") ? (
+              // SMS order accepted at once: sent by the server, or by the guest's SMS app (already opened).
               <>
                 <div className={styles.sentIcon} aria-hidden="true">
                   <CheckIcon size={30} />
                 </div>
                 <p className={styles.resultTitle}>{t.cart.received}</p>
-                <p className={styles.sentHint}>{t.cart.smsDirectHint(restaurant.phoneDisplay)}</p>
+                <p className={styles.thanks}>{t.cart.thanks}</p>
+                <p className={styles.sentHint}>
+                  {result.sms === "sent"
+                    ? orderTypeOf(result.order.table) === "takeaway"
+                      ? t.cart.takeawaySentHint(result.order.table)
+                      : t.cart.sentHint(result.order.table)
+                    : t.cart.smsDirectHint(restaurant.phoneDisplay)}
+                </p>
               </>
             ) : result.sms === "sent" ? (
               <>
@@ -526,7 +622,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                         type="button"
                         className={styles.primary}
                         onClick={() => void placeOrder("telegram")}
-                        disabled={busy || cancelling}
+                        disabled={busy || Boolean(cancelling)}
                         aria-busy={busy || undefined}
                       >
                         <TelegramIcon size={19} />
@@ -534,26 +630,24 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                       </button>
                     )
                   )}
-                  <button
-                    type="button"
-                    className={styles.cancel}
-                    onClick={cancelOrder}
-                    disabled={cancelling || busy}
-                    aria-busy={cancelling || undefined}
-                  >
-                    {cancelling ? t.cart.cancelling : t.cart.cancelOrder}
-                  </button>
+                  {cancelButton(result)}
                 </div>
               )}
-              <button
-                type="button"
-                className={result.sms === "sent" ? styles.primary : styles.ghost}
-                onClick={finish}
-                disabled={cancelling || busy}
-              >
-                <CheckIcon size={18} />
-                {t.cart.done}
-              </button>
+              {result.sms === "sent" ? (
+                // Delivered: "Cancel order" (3 minutes) next to "Done".
+                <div className={styles.actions}>
+                  <button type="button" className={styles.primary} onClick={finish} disabled={Boolean(cancelling) || busy}>
+                    <CheckIcon size={18} />
+                    {t.cart.done}
+                  </button>
+                  {cancelButton(result)}
+                </div>
+              ) : (
+                <button type="button" className={styles.ghost} onClick={finish} disabled={Boolean(cancelling) || busy}>
+                  <CheckIcon size={18} />
+                  {t.cart.done}
+                </button>
+              )}
             </div>
           </div>
         ) : items.length === 0 ? (
@@ -561,7 +655,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <BagIcon size={34} />
             <p className={styles.emptyTitle}>{t.cart.empty}</p>
             <p className={styles.emptyHint}>{t.cart.emptyHint}</p>
-            <RecentOrders entries={history} timeFormat={timeFormat} />
+            <RecentOrders entries={history} now={now} cancelling={cancelling} onCancel={cancelOrder} />
           </div>
         ) : phase === "cart" ? (
           <form onSubmit={toTable}>
@@ -619,7 +713,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 {t.cart.clear}
               </button>
             </div>
-            <RecentOrders entries={history} timeFormat={timeFormat} />
+            <RecentOrders entries={history} now={now} cancelling={cancelling} onCancel={cancelOrder} />
           </form>
         ) : (
           <form
@@ -891,8 +985,21 @@ export function StockNote({ dishId, className, hideSoldOut }: { dishId: string; 
   );
 }
 
-/** This device's orders from the last 2 hours (number, time, table, total, status). */
-function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.DateTimeFormat }) {
+/**
+ * This device's orders from the last 2 days (number, time, table, total, status). An order placed in the
+ * last 3 minutes (server time) can be cancelled here too — also after the page was reloaded.
+ */
+function RecentOrders({
+  entries,
+  now,
+  cancelling,
+  onCancel,
+}: {
+  entries: HistoryEntry[];
+  now: number;
+  cancelling: string | null;
+  onCancel: (target: { requestId: string; number: number }) => void;
+}) {
   const { t, lang } = useApp();
   if (entries.length === 0) return null;
   const label = (e: HistoryEntry) =>
@@ -929,6 +1036,18 @@ function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.
               <span className={styles.historyItems} lang="uz">
                 {e.items.map((i) => `${i.name} × ${i.qty}`).join(", ")}
               </span>
+            )}
+            {now > 0 && cancelState(e, now) === "window" && (
+              <button
+                type="button"
+                className={styles.historyCancel}
+                onClick={() => onCancel({ requestId: e.requestId, number: e.number })}
+                disabled={cancelling !== null}
+                aria-busy={cancelling === e.requestId || undefined}
+              >
+                {cancelling === e.requestId ? t.cart.cancelling : t.cart.cancelOrder}
+                {cancelling !== e.requestId && <span className={styles.cancelLeft}>{left(e.createdAt + CANCEL_WINDOW_MS - now)}</span>}
+              </button>
             )}
           </li>
         ))}

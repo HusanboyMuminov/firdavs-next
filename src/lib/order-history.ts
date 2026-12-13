@@ -61,6 +61,14 @@ export function rememberOrder(entry: HistoryEntry): HistoryEntry[] {
   return next;
 }
 
+// The server's clock (from its replies): the 3-minute cancel window counts from the server's order
+// time, so a phone whose clock is off — or a reloaded page — never shows a wrong deadline.
+let clockSkew = 0;
+export const syncServerClock = (serverNow: unknown) => {
+  if (typeof serverNow === "number" && Number.isFinite(serverNow)) clockSkew = serverNow - Date.now();
+};
+export const serverNow = () => Date.now() + clockSkew;
+
 export function readPhone(): string {
   const saved = load<{ value: string; expiresAt: number }>(PHONE_KEY);
   if (!saved || typeof saved.value !== "string" || !(saved.expiresAt > Date.now())) {

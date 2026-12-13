@@ -715,11 +715,19 @@
   border-color: #c2183b;
 }
 
-/* Saved order: "Send by SMS" with "Cancel" beside it. */
+/* "Send by SMS" / "Done" with "Cancel order" beside it — below it where the row is too narrow. */
 .actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.actions > * {
+  flex: 1 1 140px;
+}
+
+.actions > .cancel {
+  flex: 1 1 auto;
 }
 
 .actions .primary {
@@ -772,6 +780,69 @@
   flex-shrink: 0;
   margin-top: 1px;
   color: var(--green);
+}
+
+/* Not cancelled (3 minutes over, or an error). */
+.notice[data-tone="warn"] {
+  color: #7a4b05;
+  background: #fdf3e1;
+  border-color: #f1d9a8;
+}
+
+.notice[data-tone="warn"] svg {
+  color: #b7791f;
+}
+
+/* Time left to cancel, next to "Cancel order". */
+.cancelLeft {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(155, 28, 28, 0.1);
+}
+
+/* After 3 minutes: why it can't be cancelled any more (instead of the button). */
+.cancelLate {
+  flex-basis: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #7a4b05;
+  background: #fdf3e1;
+  border: 1px solid #f1d9a8;
+}
+
+/* "Thank you for choosing FIRDAVS" under "Your order has been accepted!". */
+.thanks {
+  margin-top: -2px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--burgundy);
+}
+
+/* "Cancel order" on a recent order (3 minutes). */
+.historyCancel {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #9b1c1c;
+  background: #fdecec;
+  border: 1px solid #f3c6c6;
+}
+
+.historyCancel:disabled {
+  opacity: 0.6;
 }
 
 /* How the order is sent: SMS or Telegram bot (the guest's choice). */
