@@ -240,6 +240,23 @@ export const PlayIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Sliders — settings. */
+export const SettingsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.5 7h8.5M18 7h1.5M4.5 17h2M11.5 17h8" />
+    <circle cx="15.5" cy="7" r="2.3" />
+    <circle cx="9" cy="17" r="2.3" />
+  </Svg>
+);
+
+/** Fork and knife — dine-in. */
+export const DineIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 3.5v17M4.5 3.5v4.8a2.5 2.5 0 0 0 5 0V3.5" />
+    <path d="M17.5 20.5v-17c-2.3 1.2-3.6 3.7-3.6 7.2v2.8h3.6" />
+  </Svg>
+);
+
 export const TikTokIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M14 3.5v11.2a3.3 3.3 0 1 1-3.3-3.3" />
@@ -251,5 +268,30 @@ export const WifiIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2.8 9.2a13 13 0 0 1 18.4 0M5.9 12.5a8.6 8.6 0 0 1 12.2 0M9 15.7a4.2 4.2 0 0 1 6 0" />
     <circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/* ── Brand logos (filled, for the social links) ───────────────────────── */
+
+/** Telegram's paper plane. */
+export const TelegramLogo = (p: IconProps) => (
+  <Svg {...p} fill="currentColor" stroke="none">
+    <path d="M20.7 4.1 2.98 10.93c-1.2.48-1.2 1.16-.22 1.46l4.55 1.42 1.74 5.35c.22.6.11.84.74.84.49 0 .7-.22.98-.49l2.37-2.3 4.92 3.64c.9.5 1.56.24 1.79-.84l3.23-15.23c.33-1.33-.51-1.93-1.38-1.53Zm-12.1 9.6 9.4-5.94c.47-.29.9-.13.55.18l-8.06 7.27-.31 3.35-1.58-4.86Z" />
+  </Svg>
+);
+
+/** Instagram's camera outline. */
+export const InstagramLogo = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2}>
+    <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" />
+    <circle cx="12" cy="12" r="4.1" />
+    <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/** TikTok's note. */
+export const TikTokLogo = (p: IconProps) => (
+  <Svg {...p} fill="currentColor" stroke="none">
+    <path d="M16.6 2.5h-3.4v13.1a2.95 2.95 0 1 1-2.95-2.95c.3 0 .6.05.88.13V9.3a6.4 6.4 0 1 0 5.47 6.33V9.06a8.2 8.2 0 0 0 4.8 1.54V7.17a4.8 4.8 0 0 1-4.8-4.67Z" />
   </Svg>
 );

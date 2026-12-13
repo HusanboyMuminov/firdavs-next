@@ -16,6 +16,7 @@ import styles from "./DishCard.module.css";
 export function otherNames(lang: Locale): [Locale, Locale] {
   if (lang === "ko") return ["ko", "en"];
   if (lang === "ru") return ["ru", "ko"];
+  if (lang === "kk" || lang === "tg" || lang === "ky") return [lang, "ko"];
   return ["en", "ko"];
 }
 

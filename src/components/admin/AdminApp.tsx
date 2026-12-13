@@ -11,6 +11,7 @@ import { ui, type UI } from "@/i18n/ui";
 import { formatPrice } from "@/lib/format";
 import { formatAgo, formatStamp } from "@/lib/intl";
 import { builtInDishes, reloadMenu, useLiveMenu } from "@/lib/menu-live";
+import { orderTypeOf } from "@/lib/order-type";
 import { ADMIN_PUSH, disablePush, enablePush, readPushStatus, updatePushLanguage, type PushStatus } from "@/lib/push-client";
 import type { Stats } from "@/server/analytics";
 import {
@@ -21,11 +22,13 @@ import {
   CheckIcon,
   ClockIcon,
   GalleryIcon,
+  HomeIcon,
   LogoutIcon,
   MenuIcon,
   MessageIcon,
   PhoneIcon,
   SendIcon,
+  SettingsIcon,
   WifiIcon,
 } from "../icons";
 import { LanguagePicker } from "../LanguageSwitcher";
@@ -167,7 +170,7 @@ export function AdminApp({ initialLang }: { initialLang: Locale }) {
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main className={`${styles.main} ${phase === "dashboard" ? styles.mainWide : ""}`}>
         {phase === "loading" && <div className={styles.loading} aria-busy="true" />}
         {phase === "error" && <Notice>{t.admin.loadError}</Notice>}
         {phase === "unconfigured" && <Notice>{t.admin.notConfigured}</Notice>}
@@ -275,6 +278,27 @@ function Card({ title, children, wide }: { title: string; children: ReactNode; w
   );
 }
 
+/* ── Sections (sidebar on desktop, a scrollable bar on phones) ──────────── */
+type Section = "overview" | "orders" | "menu" | "messages" | "notifications" | "gallery" | "stats" | "settings";
+const SECTIONS: { id: Section; Icon: (p: { size?: number }) => ReactNode }[] = [
+  { id: "overview", Icon: HomeIcon },
+  { id: "orders", Icon: BagIcon },
+  { id: "menu", Icon: MenuIcon },
+  { id: "messages", Icon: MessageIcon },
+  { id: "notifications", Icon: BellIcon },
+  { id: "gallery", Icon: GalleryIcon },
+  { id: "stats", Icon: ActivityIcon },
+  { id: "settings", Icon: SettingsIcon },
+];
+const isSection = (value: string): value is Section => SECTIONS.some((s) => s.id === value);
+
+// The open section lives in the URL hash (#orders), so Back and reload keep it.
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+const readHash = () => window.location.hash.slice(1);
+
 function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: Locale; t: UI; live: boolean; failed: boolean }) {
   const formats = useMemo(
     () => ({
@@ -286,6 +310,15 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
     [lang],
   );
   const figure = (n: number) => (n >= 10_000 ? formats.compact.format(n) : formats.number.format(n));
+  const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
+  const section: Section = isSection(hash) ? hash : "overview";
+  const [pending, setPending] = useState(0); // orders waiting to be accepted (from the Orders panel)
+  const [unread, setUnread] = useState(0); // unread guest messages (from the Messages panel)
+
+  // A new section starts at its top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [section]);
 
   const tiles = [
     { label: t.admin.visitsToday, value: stats.visits.today },
@@ -296,103 +329,166 @@ function Dashboard({ stats, lang, t, live, failed }: { stats: AdminStats; lang: 
     { label: t.admin.subscribersTile, value: stats.subscribers },
   ];
   const languageTotal = stats.languages.reduce((sum, l) => sum + l.n, 0);
+  const badge: Partial<Record<Section, number>> = { orders: pending, messages: unread };
+  const summary: Record<Exclude<Section, "overview">, { text: string; alert?: boolean } | null> = {
+    orders: pending > 0 ? { text: t.admin.pending(pending), alert: true } : { text: t.admin.noPending },
+    menu: { text: t.admin.dishesOnMenu(dishes.length) },
+    messages: unread > 0 ? { text: t.admin.messages.unread(unread), alert: true } : { text: t.admin.noUnread },
+    notifications: { text: t.admin.push.subscribers(stats.subscribers) },
+    gallery: null,
+    stats: { text: `${t.admin.visitsToday}: ${figure(stats.visits.today)}` },
+    settings: null,
+  };
 
   return (
-    <div className={styles.dashboard} data-stale={failed || undefined}>
-      <div className={styles.statusRow}>
-        <span className={styles.live} data-live={live && !failed}>
-          <span className={styles.liveDot} aria-hidden="true" />
-          {live ? t.admin.live : t.admin.paused}
-        </span>
-        <span className={styles.updated}>{t.admin.updatedAt(formats.time.format(stats.generatedAt))}</span>
-      </div>
-      {failed && <Notice>{t.admin.loadError}</Notice>}
-
-      <section className={`${styles.card} ${styles.hero}`} aria-live="polite">
-        <div className={styles.heroHead}>
-          <span className={styles.heroIcon}>
-            <ActivityIcon size={20} />
-          </span>
-          <h2 className={styles.heroLabel}>{t.admin.activeNow}</h2>
-        </div>
-        <p className={styles.heroValue}>{figure(stats.activeNow)}</p>
-        <p className={styles.heroHint}>{t.admin.activeHint(stats.activeTimeoutSeconds)}</p>
-        <h3 className={styles.subhead}>{t.admin.whereNow}</h3>
-        <RankedBars
-          lang={lang}
-          empty={t.admin.nobodyNow}
-          rows={stats.activeByScreen.map((s) => ({ key: s.path, label: screenLabel(s.path, t, lang), value: s.n }))}
-        />
-      </section>
-
-      <ul className={styles.tiles}>
-        {tiles.map((tile) => (
-          <li key={tile.label} className={styles.tile}>
-            <span className={styles.tileLabel}>{tile.label}</span>
-            <span className={styles.tileValue}>{figure(tile.value)}</span>
-          </li>
+    <div className={styles.shell}>
+      <nav className={styles.sideNav} aria-label={t.admin.sectionsLabel}>
+        {SECTIONS.map(({ id, Icon }) => (
+          <a key={id} href={`#${id}`} className={styles.navItem} aria-current={section === id ? "page" : undefined}>
+            <Icon size={19} />
+            <span className={styles.navLabel}>{t.admin.sections[id]}</span>
+            {(badge[id] ?? 0) > 0 && <span className={styles.navBadge}>{t.admin.messages.newBadge(badge[id]!)}</span>}
+          </a>
         ))}
-      </ul>
+      </nav>
 
-      <OrdersPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
+      <div className={styles.content}>
+        <div className={styles.statusRow}>
+          <h1 className={styles.sectionHeading}>{t.admin.sections[section]}</h1>
+          <span className={styles.statusRight}>
+            <span className={styles.live} data-live={live && !failed}>
+              <span className={styles.liveDot} aria-hidden="true" />
+              {live ? t.admin.live : t.admin.paused}
+            </span>
+            <span className={styles.updated}>{t.admin.updatedAt(formats.time.format(stats.generatedAt))}</span>
+          </span>
+        </div>
+        {failed && <Notice>{t.admin.loadError}</Notice>}
 
-      <TableHistoryCard t={t} lang={lang} live={live} />
+        {/* Every section stays mounted (polling, alerts and drafts keep working); only one is shown. */}
+        <div className={styles.dashboard} data-stale={failed || undefined} hidden={section !== "overview"}>
+          <ul className={styles.sectionGrid} aria-label={t.admin.sectionsLabel}>
+            {SECTIONS.filter((s) => s.id !== "overview").map(({ id, Icon }) => {
+              const info = summary[id as Exclude<Section, "overview">];
+              return (
+                <li key={id}>
+                  <a href={`#${id}`} className={styles.sectionCard} data-section={id}>
+                    <span className={styles.sectionIcon}>
+                      <Icon size={22} />
+                    </span>
+                    <span className={styles.sectionText}>
+                      <span className={styles.sectionTitle}>{t.admin.sections[id]}</span>
+                      <span className={styles.sectionHint}>{t.admin.sectionHints[id as keyof UI["admin"]["sectionHints"]]}</span>
+                    </span>
+                    {info && (
+                      <span className={styles.sectionStat} data-alert={info.alert || undefined}>
+                        {info.text}
+                      </span>
+                    )}
+                    <ArrowIcon size={16} className={styles.sectionArrow} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
 
-      <MenuCard t={t} lang={lang} live={live} />
+          <section className={`${styles.card} ${styles.hero}`} aria-live="polite">
+            <div className={styles.heroHead}>
+              <span className={styles.heroIcon}>
+                <ActivityIcon size={20} />
+              </span>
+              <h2 className={styles.heroLabel}>{t.admin.activeNow}</h2>
+            </div>
+            <p className={styles.heroValue}>{figure(stats.activeNow)}</p>
+            <p className={styles.heroHint}>{t.admin.activeHint(stats.activeTimeoutSeconds)}</p>
+            <h3 className={styles.subhead}>{t.admin.whereNow}</h3>
+            <RankedBars
+              lang={lang}
+              empty={t.admin.nobodyNow}
+              rows={stats.activeByScreen.map((s) => ({ key: s.path, label: screenLabel(s.path, t, lang), value: s.n }))}
+            />
+          </section>
 
-      <StockCard t={t} lang={lang} live={live} />
+          <ul className={styles.tiles}>
+            {tiles.map((tile) => (
+              <li key={tile.label} className={styles.tile}>
+                <span className={styles.tileLabel}>{tile.label}</span>
+                <span className={styles.tileValue}>{figure(tile.value)}</span>
+              </li>
+            ))}
+          </ul>
 
-      <NetworkCard t={t} />
+          <p className={styles.privacy}>{t.admin.privacy}</p>
+          <a href={`/${lang}`} className={styles.menuLink}>
+            {t.admin.openMenu}
+            <ArrowIcon size={16} />
+          </a>
+        </div>
 
-      <MessagesPanel t={t} lang={lang} live={live} now={stats.generatedAt} />
+        <div className={styles.dashboard} hidden={section !== "orders"}>
+          <OrdersPanel t={t} lang={lang} live={live} now={stats.generatedAt} onPending={setPending} />
+          <TableHistoryCard t={t} lang={lang} live={live} />
+        </div>
 
-      <AlertsCard t={t} lang={lang} />
+        <div className={styles.dashboard} hidden={section !== "menu"}>
+          <MenuCard t={t} lang={lang} live={live} />
+          <StockCard t={t} lang={lang} live={live} />
+        </div>
 
-      <GalleryCard t={t} />
+        <div className={styles.dashboard} hidden={section !== "messages"}>
+          <MessagesPanel t={t} lang={lang} live={live} now={stats.generatedAt} onUnread={setUnread} />
+        </div>
 
-      <DevicesCard t={t} lang={lang} now={stats.generatedAt} />
+        <div className={styles.dashboard} hidden={section !== "notifications"}>
+          <PushComposer stats={stats} lang={lang} t={t} />
+          <AlertsCard t={t} lang={lang} />
+        </div>
 
-      <Card title={t.admin.daily} wide>
-        <DailyChart days={stats.daily} lang={lang} t={t} />
-      </Card>
+        <div className={styles.dashboard} hidden={section !== "gallery"}>
+          <GalleryCard t={t} />
+        </div>
 
-      <Card title={t.admin.topDishes}>
-        <RankedBars
-          lang={lang}
-          empty={t.admin.noData}
-          rows={stats.topDishes.map((d) => ({ key: d.dish, label: dishById.get(d.dish)?.name[lang] ?? d.dish, value: d.n }))}
-        />
-      </Card>
+        <div className={styles.dashboard} data-stale={failed || undefined} hidden={section !== "stats"}>
+          <Card title={t.admin.daily} wide>
+            <DailyChart days={stats.daily} lang={lang} t={t} />
+          </Card>
 
-      <Card title={t.admin.languages}>
-        <RankedBars
-          lang={lang}
-          empty={t.admin.noData}
-          rows={stats.languages.map((l) => ({
-            key: l.lang,
-            label: languageLabel(l.lang),
-            lang: isLocale(l.lang) ? l.lang : undefined,
-            value: l.n,
-            note: languageTotal ? formats.percent.format(l.n / languageTotal) : undefined,
-          }))}
-        />
-      </Card>
+          <Card title={t.admin.topDishes}>
+            <RankedBars
+              lang={lang}
+              empty={t.admin.noData}
+              rows={stats.topDishes.map((d) => ({ key: d.dish, label: dishById.get(d.dish)?.name[lang] ?? d.dish, value: d.n }))}
+            />
+          </Card>
 
-      <Card title={t.admin.topScreens}>
-        <RankedBars
-          lang={lang}
-          empty={t.admin.noData}
-          rows={stats.topScreens.map((s) => ({ key: s.path, label: screenLabel(s.path, t, lang), value: s.n }))}
-        />
-      </Card>
+          <Card title={t.admin.languages}>
+            <RankedBars
+              lang={lang}
+              empty={t.admin.noData}
+              rows={stats.languages.map((l) => ({
+                key: l.lang,
+                label: languageLabel(l.lang),
+                lang: isLocale(l.lang) ? l.lang : undefined,
+                value: l.n,
+                note: languageTotal ? formats.percent.format(l.n / languageTotal) : undefined,
+              }))}
+            />
+          </Card>
 
-      <PushComposer stats={stats} lang={lang} t={t} />
+          <Card title={t.admin.topScreens}>
+            <RankedBars
+              lang={lang}
+              empty={t.admin.noData}
+              rows={stats.topScreens.map((s) => ({ key: s.path, label: screenLabel(s.path, t, lang), value: s.n }))}
+            />
+          </Card>
+        </div>
 
-      <p className={styles.privacy}>{t.admin.privacy}</p>
-      <a href={`/${lang}`} className={styles.menuLink}>
-        {t.admin.openMenu}
-        <ArrowIcon size={16} />
-      </a>
+        <div className={styles.dashboard} hidden={section !== "settings"}>
+          <NetworkCard t={t} />
+          <DevicesCard t={t} lang={lang} now={stats.generatedAt} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -421,8 +517,24 @@ const guestCode = (threadId: string) => threadId.slice(0, 6).toUpperCase();
  * Private guest ↔ restaurant messages. Guests are anonymous; a conversation is
  * visible only to that guest and to the signed-in admin, who can reply.
  */
-function MessagesPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolean; now: number }) {
+function MessagesPanel({
+  t,
+  lang,
+  live,
+  now,
+  onUnread,
+}: {
+  t: UI;
+  lang: Locale;
+  live: boolean;
+  now: number;
+  onUnread?: (n: number) => void;
+}) {
   const [threads, setThreads] = useState<ThreadSummary[] | null>(null);
+  const unreadCount = (threads ?? []).reduce((sum, thread) => sum + thread.unread, 0);
+  useEffect(() => {
+    onUnread?.(unreadCount);
+  }, [unreadCount, onUnread]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -623,8 +735,33 @@ type OrdersData = {
 
 const PROVIDER_NAME = { solapi: "Solapi", twilio: "Twilio" } as const;
 
+/** "Restoranda" / "Olib ketish": tables 1–12 are dine-in, 13–14 takeaway. */
+function TypeChip({ table, t }: { table: string; t: UI }) {
+  const type = orderTypeOf(table);
+  return (
+    <span className={styles.typeChip} data-kind={type}>
+      {type === "takeaway" ? t.cart.takeaway : t.cart.dineIn}
+    </span>
+  );
+}
+
 /** Latest table orders (stored on the server) and whether the kitchen SMS is set up. */
-function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolean; now: number }) {
+/** Orders from the last 12 hours that were delivered (or sent by the guest) but not yet accepted. */
+const PENDING_WINDOW_MS = 12 * 60 * 60_000;
+
+function OrdersPanel({
+  t,
+  lang,
+  live,
+  now,
+  onPending,
+}: {
+  t: UI;
+  lang: Locale;
+  live: boolean;
+  now: number;
+  onPending?: (n: number) => void;
+}) {
   const [data, setData] = useState<OrdersData | null>(null);
   const [accepting, setAccepting] = useState<number | null>(null);
   const clock = useMemo(
@@ -666,6 +803,13 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
       setAccepting(null);
     }
   };
+
+  const pendingCount = (data?.orders ?? []).filter(
+    (o) => o.acceptedAt === null && (o.smsStatus === "sent" || o.smsStatus === "not_configured") && now - o.createdAt < PENDING_WINDOW_MS,
+  ).length;
+  useEffect(() => {
+    onPending?.(pendingCount);
+  }, [pendingCount, onPending]);
 
   const status = ({ smsStatus: s, channel }: AdminOrder) => {
     const tg = channel === "telegram";
@@ -709,6 +853,7 @@ function OrdersPanel({ t, lang, live, now }: { t: UI; lang: Locale; live: boolea
               <div className={styles.orderTop}>
                 <span className={styles.orderId}>#{o.number}</span>
                 <span className={styles.threadName}>{t.admin.orders.table(o.table)}</span>
+                <TypeChip table={o.table} t={t} />
                 <span className={styles.threadTime}>
                   {clock.format(o.createdAt)} · {formatAgo(Math.max(0, now - o.createdAt), lang)}
                 </span>
@@ -832,7 +977,7 @@ function TableHistoryCard({ t, lang, live }: { t: UI; lang: Locale; live: boolea
           {table && (
             <>
               <h3 className={styles.subhead}>
-                {t.admin.tables.table(table)} · {t.admin.tables.count(entries.length)}
+                {t.admin.tables.table(table)} · {t.admin.tables.count(entries.length)} <TypeChip table={table} t={t} />
               </h3>
               <ol className={styles.tableLog}>
                 {entries.map((e) => (
@@ -873,7 +1018,7 @@ type DishForm = {
   active: boolean;
 };
 
-const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "" });
+const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" });
 const isUploaded = (src?: string) => Boolean(src?.startsWith("/api/gallery/file/"));
 
 /**
@@ -1410,7 +1555,7 @@ function AlertsCard({ t, lang }: { t: UI; lang: Locale }) {
 const PUSH_GROUPS = ["guests", "chat", "staff"] as const;
 type PushGroup = (typeof PUSH_GROUPS)[number];
 type PushAudience = Record<PushGroup, Record<"all" | Locale, number>>;
-const PUSH_LANGS = ["all", "uz", "en", "ko", "ru"] as const;
+const PUSH_LANGS = ["all", "uz", "en", "ko", "ru", "kk", "tg", "ky"] as const;
 
 /** POST with a time limit, so a request that hangs can't keep the button busy. */
 async function postJsonWithin(url: string, body: unknown, ms: number): Promise<Response> {

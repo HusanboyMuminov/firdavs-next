@@ -6,10 +6,11 @@ import { orderTotal, useCart, type CartItem } from "@/lib/cart";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
 import { formatStamp } from "@/lib/intl";
 import { trackOrder } from "@/lib/notifications";
+import { orderTypeOf, tablesOf, type OrderType } from "@/lib/order-type";
 import { readHistory, readPhone, rememberOrder, rememberPhone, writeHistory, type HistoryEntry } from "@/lib/order-history";
 import { availableOf, refreshStock, SHOW_LEFT_AT, useStock } from "@/lib/stock";
 import { useApp } from "./AppContext";
-import { BagIcon, CheckIcon, CloseIcon, CopyIcon, MessageIcon, MinusIcon, PlusIcon, TelegramIcon, TrashIcon } from "./icons";
+import { BagIcon, CheckIcon, CloseIcon, CopyIcon, DineIcon, MessageIcon, MinusIcon, PlusIcon, TelegramIcon, TrashIcon } from "./icons";
 import styles from "./Cart.module.css";
 
 /**
@@ -126,6 +127,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [phase, setPhase] = useState<Phase>("cart");
   const [table, setTable] = useState("");
   const [channel, setChannel] = useState<Channel | null>(null); // the guest always chooses: SMS or Telegram bot (never preselected)
+  const [orderType, setOrderType] = useState<OrderType | null>(null); // dine-in (tables 1–12) or takeaway (13–14), chosen by the guest
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -226,6 +228,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
       return;
     }
     requestId.current = newRequestId(); // a new order (the cart may have changed)
+    setOrderType(isTable(tableNo) ? orderTypeOf(tableNo) : null); // a remembered table keeps its own type
     setPhase("table");
   };
 
@@ -238,8 +241,17 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   // The guest taps "SMS" or "Telegram Bot": the order is sent right away with that choice.
   const send = (chosen: Channel) => {
     if (sending.current) return;
-    if (!isTable(tableNo)) {
-      setError(t.cart.tableInvalid);
+    if (!orderType) {
+      setError(t.cart.chooseType);
+      return;
+    }
+    // Dine-in = tables 1–12, takeaway = 13–14: never a table of the other type.
+    if (orderType === "takeaway" ? !tablesOf("takeaway").includes(tableNo) : !isTable(tableNo)) {
+      setError(orderType === "takeaway" ? t.cart.takeawayPick : t.cart.dineInInvalid);
+      return;
+    }
+    if (orderTypeOf(tableNo) !== orderType) {
+      setError(t.cart.takeawayOnly);
       return;
     }
     if (phone.trim() && !isPhone(phone.trim())) {
@@ -252,6 +264,13 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
 
   // One request id per order: pressing Confirm twice, or "Send again" after a failed
   // Telegram attempt, never creates a second order or sends a second message.
+  const chooseType = (type: OrderType) => {
+    setOrderType(type);
+    setError(null);
+    // keep the table only if it belongs to the chosen type
+    setTable((current) => (isTable(current.trim()) && orderTypeOf(current.trim()) === type ? current : ""));
+  };
+
   const placeOrder = async (chosen: Channel) => {
     if (sending.current) return;
     sending.current = true;
@@ -262,6 +281,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     const body = JSON.stringify({
       requestId: id,
       table: tableNo,
+      orderType: orderTypeOf(tableNo),
       lang,
       channel: chosen,
       phone: phone.trim() || undefined,
@@ -291,17 +311,14 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
           void refreshStock();
           return;
         }
-        setError(
-          code === "invalid_table"
-            ? t.cart.tableUnknown
-            : code === "wifi_required"
-              ? t.cart.wifiOnly
-              : code === "invalid_phone"
-                ? t.cart.phoneInvalid
-                : code === "rate_limited"
-                  ? t.cart.tooMany
-                  : t.cart.failed,
-        );
+        const messages: Record<string, string> = {
+          invalid_table: t.cart.tableUnknown,
+          invalid_table_type: t.cart.wrongType,
+          wifi_required: t.cart.wifiOnly,
+          invalid_phone: t.cart.phoneInvalid,
+          rate_limited: t.cart.tooMany,
+        };
+        setError((code && messages[code]) || t.cart.failed);
         return;
       }
       let data = (await response.json()) as Result;
@@ -457,7 +474,11 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                   <CheckIcon size={30} />
                 </div>
                 <p className={styles.resultTitle}>{t.cart.sentTitle}</p>
-                <p className={styles.sentHint}>{t.cart.sentHint(result.order.table)}</p>
+                <p className={styles.sentHint}>
+                  {orderTypeOf(result.order.table) === "takeaway"
+                    ? t.cart.takeawaySentHint(result.order.table)
+                    : t.cart.sentHint(result.order.table)}
+                </p>
               </>
             ) : (
               <>
@@ -613,25 +634,83 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
               if (!sending.current) setError(t.cart.chooseChannel);
             }}
           >
-            <label className={styles.tableField}>
-              <span className={styles.flowHint}>{t.cart.tableHint}</span>
-              <input
-                className={styles.tableInput}
-                value={table}
-                onChange={(e) => {
-                  setTable(e.target.value.slice(0, 4)); // kept as typed: anything but 1–14 is rejected with a message
-                  setError(null);
-                }}
-                placeholder={t.cart.tablePlaceholder}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                enterKeyHint="done"
-                autoFocus
-                aria-label={t.cart.tableTitle}
-                aria-invalid={error === t.cart.tableInvalid || error === t.cart.tableUnknown || undefined}
-              />
-            </label>
+            {/* Dine-in (tables 1–12) or takeaway (tables 13–14) — the guest chooses. */}
+            <div className={styles.typeField} role="radiogroup" aria-labelledby="cart-type">
+              <span id="cart-type" className={styles.flowHint}>
+                {t.cart.orderTypeTitle}
+              </span>
+              <div className={styles.typeOptions}>
+                {(["dine_in", "takeaway"] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={orderType === type}
+                    className={styles.typeOption}
+                    data-kind={type}
+                    data-active={orderType === type || undefined}
+                    onClick={() => chooseType(type)}
+                    disabled={busy}
+                  >
+                    {type === "dine_in" ? <DineIcon size={22} /> : <BagIcon size={22} />}
+                    <span className={styles.typeText}>
+                      <strong>{type === "dine_in" ? t.cart.dineIn : t.cart.takeaway}</strong>
+                      <small>{type === "dine_in" ? t.cart.dineInHint : t.cart.takeawayHint}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {orderType === "dine_in" && (
+              <label className={styles.tableField}>
+                <span className={styles.flowHint}>{t.cart.tableHint}</span>
+                <input
+                  className={styles.tableInput}
+                  value={table}
+                  onChange={(e) => {
+                    setTable(e.target.value.slice(0, 4)); // kept as typed: anything but 1–12 is rejected with a message
+                    setError(null);
+                  }}
+                  placeholder={`${t.cart.tablePlaceholder} (1–12)`}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  autoFocus
+                  aria-label={t.cart.tableTitle}
+                  aria-invalid={
+                    [t.cart.tableInvalid, t.cart.tableUnknown, t.cart.dineInInvalid, t.cart.takeawayOnly].includes(error ?? "") ||
+                    undefined
+                  }
+                />
+              </label>
+            )}
+            {orderType === "takeaway" && (
+              <div className={styles.typeField} role="radiogroup" aria-labelledby="cart-takeaway">
+                <span id="cart-takeaway" className={styles.flowHint}>
+                  {t.cart.takeawayPick}
+                </span>
+                <div className={styles.takeawayTables}>
+                  {tablesOf("takeaway").map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={tableNo === n}
+                      className={styles.takeawayTable}
+                      data-active={tableNo === n || undefined}
+                      onClick={() => {
+                        setTable(n);
+                        setError(null);
+                      }}
+                      disabled={busy}
+                    >
+                      {t.admin.orders.table(n)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className={styles.phoneField}>
               <span className={styles.flowHint}>{t.cart.phoneLabel}</span>
               <input
@@ -679,7 +758,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                     data-kind={c}
                     data-active={channel === c || undefined}
                     onClick={() => send(c)}
-                    disabled={busy || !tableNo}
+                    disabled={busy || !orderType || !tableNo}
                     aria-busy={(busy && channel === c) || undefined}
                   >
                     {c === "sms" ? <MessageIcon size={19} /> : <TelegramIcon size={19} />}
@@ -834,7 +913,8 @@ function RecentOrders({ entries }: { entries: HistoryEntry[]; timeFormat?: Intl.
           <li key={e.requestId} className={styles.historyRow}>
             <span className={styles.historyNo}>#{e.number}</span>
             <span className={styles.historyMeta}>
-              {formatStamp(e.createdAt, lang, restaurant.timeZone)} · {t.admin.orders.table(e.table)}
+              {formatStamp(e.createdAt, lang, restaurant.timeZone)} · {t.admin.orders.table(e.table)} ·{" "}
+              {orderTypeOf(e.table) === "takeaway" ? t.cart.takeaway : t.cart.dineIn}
               {e.total > 0 ? ` · ${formatPrice(e.total)}${e.unpriced > 0 ? " +" : ""}` : ""}
             </span>
             <span

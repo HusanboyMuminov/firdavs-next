@@ -1,5 +1,5 @@
 import type { StaticImageData } from "next/image";
-import type { Localized } from "@/i18n/config";
+import { locales, type Localized } from "@/i18n/config";
 import { categories, type CategoryId, type Dish } from "./menu";
 
 /**
@@ -23,11 +23,19 @@ export type MenuEdit = {
   updatedAt: number;
 };
 
-export const EMPTY_TEXT: Localized = { uz: "", ko: "", ru: "", en: "" };
+export const EMPTY_TEXT: Localized = { uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" };
 export const isCategory = (value: unknown): value is CategoryId => categories.some((c) => c.id === value);
 
 /** The URL of an uploaded file (same route as the gallery files). */
 export const mediaUrl = (file: string) => `/api/gallery/file/${file}`;
+
+/**
+ * Edits saved before a language was added have no text for it: use the dish's
+ * own translation, else the Uzbek text — never an empty name.
+ */
+function complete(text: Partial<Localized>, base: Localized | undefined): Localized {
+  return Object.fromEntries(locales.map((l) => [l, text[l] || base?.[l] || text.uz || ""])) as Localized;
+}
 
 /** The dish as guests see it after the admin's edits, or null if it's hidden/deleted. */
 export function mergeDish(base: Dish | undefined, edit: MenuEdit | undefined): Dish | null {
@@ -45,8 +53,8 @@ export function mergeDish(base: Dish | undefined, edit: MenuEdit | undefined): D
         price: edit.price ?? null,
       };
   if (edit.category) dish.category = edit.category;
-  if (edit.name) dish.name = edit.name;
-  if (edit.description) dish.description = edit.description;
+  if (edit.name) dish.name = complete(edit.name, base?.name);
+  if (edit.description) dish.description = complete(edit.description, base?.description);
   if (edit.price !== undefined) {
     dish.price = edit.price;
     delete dish.priceTo; // an edited price is one price

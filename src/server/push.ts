@@ -1,6 +1,6 @@
 import "server-only";
 import webpush from "web-push";
-import type { Locale } from "@/i18n/config";
+import { locales, type Locale } from "@/i18n/config";
 import { getDb } from "./db";
 
 /** Only real browser push services may be used as endpoints (prevents SSRF). */
@@ -176,7 +176,7 @@ export function pushAudience(): Record<PushGroup, Record<"all" | Locale, number>
       lang: string;
       n: number;
     }[];
-    const byLang: Record<"all" | Locale, number> = { all: 0, uz: 0, ko: 0, ru: 0, en: 0 };
+    const byLang = Object.fromEntries([["all", 0], ...locales.map((l) => [l, 0])]) as Record<"all" | Locale, number>;
     for (const { lang, n } of rows) {
       byLang.all += n;
       if (lang in byLang && lang !== "all") byLang[lang as Locale] += n;

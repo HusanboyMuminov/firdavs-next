@@ -1,6 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { isLocale } from "@/i18n/config";
 import { formatPrice } from "@/lib/format";
+import { isOrderType, orderTypeOf } from "@/lib/order-type";
 import { isAdminRequest } from "@/server/admin-auth";
 import { clientIp, createRateLimiter, errorResponse, isSameOrigin, json, readJson } from "@/server/http";
 import { notifyAdmins } from "@/server/notify";
@@ -24,7 +25,7 @@ const cancelLimiter = createRateLimiter(30, 10 * 60_000);
 const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 /**
- * Places a table order: { requestId, table, lang, channel: "sms" | "telegram", phone?, items: [{ id, qty }] }.
+ * Places a table order: { requestId, table, orderType?, lang, channel: "sms" | "telegram", phone?, items: [{ id, qty }] }.
  * Stored first (with its daily number #N), then sent to the kitchen by SMS or the Telegram bot.
  * The response says honestly whether it went out: "sent" | "failed" | "not_configured".
  */
@@ -48,6 +49,12 @@ export async function POST(request: NextRequest) {
   }
   if (phone === undefined) return errorResponse(400, "invalid_phone");
   if (!isTableNumber(table)) return errorResponse(400, "invalid_table"); // tables 1–14 only
+  // Dine-in = tables 1–12, takeaway = 13–14: a type that doesn't match the table is refused.
+  // (Older pages send no type; it then follows from the table.)
+  const orderType: unknown = body?.orderType;
+  if (orderType !== undefined && (!isOrderType(orderType) || orderType !== orderTypeOf(table))) {
+    return errorResponse(400, "invalid_table_type");
+  }
   // Ordering only from the restaurant Wi-Fi (checked here on the server; browsing is never restricted).
   // A signed-in admin device (its own revocable token, checked on the server) may order from any network.
   if (!orderIpAllowed(request) && !isAdminRequest(request)) return errorResponse(403, "wifi_required");

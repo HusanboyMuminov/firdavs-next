@@ -16,6 +16,9 @@ export const restaurant = {
     en: "1F, 608 Baekje-daero, Deokjin-gu, Jeonju-si",
     uz: "Jeonju sh., Deokjin-gu, Baekje-daero 608, 1-qavat",
     ru: "г. Чонджу, Токчин-гу, Пэкче-дэро 608, 1-й этаж",
+    kk: "Чонджу қ., Токчин-гу, Пэкче-дэро 608, 1-қабат",
+    tg: "ш. Чонҷу, Токчин-гу, Пэкче-дэро 608, ошёнаи 1",
+    ky: "Чонджу ш., Токчин-гу, Пэкче-дэро 608, 1-кабат",
   } satisfies Localized,
 
   /** Shown to guests. */
@@ -31,6 +34,8 @@ export const restaurant = {
 
   /** Tables are numbered 1…tables; orders for any other number are refused. */
   tables: 14,
+  /** Tables 1…dineInTables are dine-in; the rest (13–14) are for takeaway orders only. */
+  dineInTables: 12,
 
   /** Telegram username without "@" (opens https://t.me/<username>). `null` hides the button. */
   telegram: "Firdavs_restaurant1" as string | null,
@@ -83,6 +88,7 @@ export function contactUrls() {
     call: `tel:${restaurant.phoneE164}`,
     sms: `sms:${restaurant.phoneE164}`,
     telegram: restaurant.telegram ? `https://t.me/${restaurant.telegram}` : null,
+    telegramChannel: restaurant.telegramChannel ? `https://t.me/${restaurant.telegramChannel}` : null,
     whatsapp: restaurant.whatsapp ? `https://wa.me/${restaurant.whatsapp}` : null,
     tiktok: restaurant.tiktok ? `https://www.tiktok.com/@${restaurant.tiktok}` : null,
     instagram: restaurant.instagram.map((user) => ({

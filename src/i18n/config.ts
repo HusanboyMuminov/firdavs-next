@@ -1,4 +1,4 @@
-export const locales = ["uz", "ko", "ru", "en"] as const;
+export const locales = ["uz", "ko", "ru", "en", "kk", "tg", "ky"] as const;
 
 export type Locale = (typeof locales)[number];
 
@@ -14,6 +14,9 @@ export const localeLabels: Record<Locale, string> = {
   ko: "한국어",
   ru: "RU",
   en: "EN",
+  kk: "ҚАЗ",
+  tg: "ТОҶ",
+  ky: "КЫР",
 };
 
 /** Native names (picker menu + accessible labels). */
@@ -22,9 +25,12 @@ export const localeNames: Record<Locale, string> = {
   ko: "한국어",
   ru: "Русский",
   en: "English",
+  kk: "Қазақша",
+  tg: "Тоҷикӣ",
+  ky: "Кыргызча",
 };
 
-/** Every translatable string exists in all four languages (enforced by TypeScript). */
+/** Every translatable string exists in all seven languages (enforced by TypeScript). */
 export type Localized<T = string> = Record<Locale, T>;
 
 export function isLocale(value: unknown): value is Locale {

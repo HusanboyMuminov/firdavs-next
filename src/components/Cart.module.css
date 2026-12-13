@@ -442,6 +442,113 @@
   padding: 0 20px;
 }
 
+/* ── Order type: dine-in (tables 1–12) or takeaway (tables 13–14) ───── */
+.typeField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 20px;
+  margin-bottom: 14px;
+}
+
+.typeOptions,
+.takeawayTables {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.typeOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--ivory);
+  color: var(--ink-3);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.12s;
+}
+
+.typeOption svg {
+  flex-shrink: 0;
+}
+
+.typeText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.typeText strong {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.typeText small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.typeOption[data-kind="dine_in"][data-active] {
+  border-color: var(--burgundy);
+  background: var(--burgundy-tint);
+  color: var(--burgundy);
+  box-shadow: inset 0 0 0 1px var(--burgundy);
+}
+
+.typeOption[data-kind="takeaway"][data-active] {
+  border-color: #b7791f;
+  background: #fdf3e1;
+  color: #8a5a00;
+  box-shadow: inset 0 0 0 1px #b7791f;
+}
+
+.takeawayTable {
+  min-height: 56px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--ivory);
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.12s;
+}
+
+.takeawayTable[data-active] {
+  border-color: #b7791f;
+  background: #fdf3e1;
+  color: #7a4b05;
+  box-shadow: inset 0 0 0 1px #b7791f;
+}
+
+.typeOption:active,
+.takeawayTable:active {
+  transform: scale(0.98);
+}
+
+.typeOption:focus-visible,
+.takeawayTable:focus-visible {
+  outline: 2px solid var(--burgundy);
+  outline-offset: 2px;
+}
+
+.typeOption:disabled,
+.takeawayTable:disabled {
+  opacity: 0.6;
+}
+
 .tableInput {
   width: 100%;
   min-height: 64px;

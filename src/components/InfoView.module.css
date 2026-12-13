@@ -387,76 +387,131 @@
   background: #e9eef0;
 }
 
-/* ── Social accounts (slightly larger, clearly visible handles) ───────── */
+/* ── Social accounts: one premium card per account, the whole card is the link ── */
 .social {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 10px;
+  margin-top: 14px;
 }
 
-.socialRow {
+.socialCard {
+  --brand: var(--burgundy);
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  padding: 8px 14px 8px 10px;
-  border-radius: 14px;
+  min-height: 68px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 18px;
   border: 1px solid var(--line);
-  background: var(--ivory);
-  transition: transform 0.12s ease;
+  background: linear-gradient(180deg, var(--paper), var(--ivory));
+  box-shadow: 0 1px 0 rgba(53, 8, 16, 0.04);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
 }
 
-.socialRow:active {
-  transform: scale(0.98);
+.socialCard[data-kind="instagram"] {
+  --brand: #d6249f;
 }
 
-.socialIcon {
+.socialCard[data-kind="tiktok"] {
+  --brand: #111;
+}
+
+.socialCard[data-kind="telegram"] {
+  --brand: #229ed9;
+}
+
+.socialLogo {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
   flex-shrink: 0;
-  color: var(--burgundy);
-  background: var(--burgundy-tint);
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.55);
+  transition: transform 0.18s ease;
 }
 
-.socialRow[data-kind="telegram"] .socialIcon {
-  color: #1b82b8;
-  background: #e3f2fa;
+.socialCard[data-kind="instagram"] .socialLogo {
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
 }
 
-.socialRow[data-kind="instagram"] .socialIcon {
-  color: #c13584;
-  background: #fbe8f3;
+.socialCard[data-kind="tiktok"] .socialLogo {
+  background: #010101;
+}
+
+.socialCard[data-kind="tiktok"] .socialLogo svg {
+  filter: drop-shadow(1.4px 1.2px 0 #fe2c55) drop-shadow(-1.2px -1px 0 #25f4ee);
+}
+
+.socialCard[data-kind="telegram"] .socialLogo {
+  background: linear-gradient(180deg, #2aabee, #229ed9);
+}
+
+.socialCard[data-kind="telegram"] .socialLogo svg {
+  transform: translateX(-1px);
 }
 
 .socialText {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
 }
 
-.socialName {
-  font-size: 16.5px;
+.socialPlatform {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.socialHandle {
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
-  letter-spacing: 0.005em;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-.socialKind {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-
-.socialExternal {
+.socialGo {
   margin-left: auto;
   flex-shrink: 0;
   color: var(--ink-3);
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.socialCard:active {
+  transform: scale(0.98);
+}
+
+.socialCard:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .socialCard:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+    box-shadow: 0 16px 30px -22px color-mix(in srgb, var(--brand) 85%, transparent);
+  }
+
+  .socialCard:hover .socialLogo {
+    transform: scale(1.06);
+  }
+
+  .socialCard:hover .socialGo {
+    color: var(--brand);
+    transform: translate(2px, -2px);
+  }
 }
 
 .hoursEveryday {

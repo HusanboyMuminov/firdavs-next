@@ -1,6 +1,7 @@
 import "server-only";
 import { restaurant } from "@/data/restaurant";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
+import { orderTypeOf } from "@/lib/order-type";
 import { getDb, kstDay } from "./db";
 import { liveDish } from "./menu-admin";
 import { kitchenNumber, sendSms, smsProvider } from "./sms";
@@ -202,7 +203,7 @@ export function orderText(order: Order): string {
         : "to be confirmed by staff";
   return [
     "FIRDAVS RESTAURANT",
-    `Order #${order.number} · Table ${order.table}`,
+    `Order #${order.number} · Table ${order.table} · ${orderTypeOf(order.table) === "takeaway" ? "TAKEAWAY / Olib ketish" : "DINE-IN / Restoranda"}`,
     `${kst.format(new Date(order.createdAt))} (KST)`,
     ...(order.phone ? [`Tel: ${order.phone}`] : []),
     "",

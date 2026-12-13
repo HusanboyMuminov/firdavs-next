@@ -17,13 +17,16 @@ import {
   CopyIcon,
   ExternalIcon,
   InstagramIcon,
+  InstagramLogo,
   MessageIcon,
   PhoneIcon,
   PinIcon,
   ScooterIcon,
   SendIcon,
   TelegramIcon,
+  TelegramLogo,
   TikTokIcon,
+  TikTokLogo,
   WhatsAppIcon,
 } from "./icons";
 import { OpenStatus } from "./OpenStatus";
@@ -31,9 +34,9 @@ import { StarMark } from "./Ornament";
 import styles from "./InfoView.module.css";
 
 const MAP_LABELS: Record<"naver" | "kakao" | "google", Record<Locale, string>> = {
-  naver: { uz: "Naver Map", ko: "네이버 지도", ru: "Naver Map", en: "Naver Map" },
-  kakao: { uz: "Kakao Map", ko: "카카오맵", ru: "Kakao Map", en: "Kakao Map" },
-  google: { uz: "Google Maps", ko: "구글 지도", ru: "Google Maps", en: "Google Maps" },
+  naver: { uz: "Naver Map", ko: "네이버 지도", ru: "Naver Map", en: "Naver Map", kk: "Naver Map", tg: "Naver Map", ky: "Naver Map" },
+  kakao: { uz: "Kakao Map", ko: "카카오맵", ru: "Kakao Map", en: "Kakao Map", kk: "Kakao Map", tg: "Kakao Map", ky: "Kakao Map" },
+  google: { uz: "Google Maps", ko: "구글 지도", ru: "Google Maps", en: "Google Maps", kk: "Google Maps", tg: "Google Maps", ky: "Google Maps" },
 };
 
 function Card({ icon, title, media, children }: { icon: ReactNode; title: string; media?: ReactNode; children: ReactNode }) {
@@ -102,14 +105,21 @@ function ContactCard() {
     actions.push({ key: "tiktok", href: links.tiktok, label: t.info.tiktok, icon: <TikTokIcon size={21} />, external: true });
   }
 
-  // Every account by name, slightly larger, so guests can find and follow them.
-  const socials: { kind: string; icon: ReactNode; handle: string; href: string }[] = [];
-  if (links.telegram && restaurant.telegram) {
-    socials.push({ kind: "telegram", icon: <TelegramIcon size={19} />, handle: `@${restaurant.telegram}`, href: links.telegram });
-  }
+  // The restaurant's social accounts (as stored in restaurant.ts), each a whole clickable card.
+  const socials: { kind: "instagram" | "tiktok" | "telegram"; platform: string; handle: string; href: string }[] = [];
   for (const account of links.instagram) {
-    socials.push({ kind: "instagram", icon: <InstagramIcon size={19} />, handle: `@${account.user}`, href: account.url });
+    socials.push({ kind: "instagram", platform: t.info.instagram, handle: `@${account.user}`, href: account.url });
   }
+  if (links.tiktok && restaurant.tiktok) {
+    socials.push({ kind: "tiktok", platform: t.info.tiktok, handle: `@${restaurant.tiktok}`, href: links.tiktok });
+  }
+  if (links.telegram && restaurant.telegram) {
+    socials.push({ kind: "telegram", platform: t.info.telegram, handle: `@${restaurant.telegram}`, href: links.telegram });
+  }
+  if (links.telegramChannel && restaurant.telegramChannel) {
+    socials.push({ kind: "telegram", platform: t.info.telegram, handle: `@${restaurant.telegramChannel}`, href: links.telegramChannel });
+  }
+  const logo = { instagram: InstagramLogo, tiktok: TikTokLogo, telegram: TelegramLogo };
 
   return (
     <Card icon={<PhoneIcon size={19} />} title={t.info.contact}>
@@ -137,18 +147,30 @@ function ContactCard() {
       </ul>
       {socials.length > 0 && (
         <ul className={styles.social} aria-label={t.info.social}>
-          {socials.map((s) => (
-            <li key={s.handle}>
-              <a href={s.href} className={styles.socialRow} data-kind={s.kind} target="_blank" rel="noopener noreferrer">
-                <span className={styles.socialIcon}>{s.icon}</span>
-                <span className={styles.socialText}>
-                  <span className={styles.socialName}>{s.handle}</span>
-                  <span className={styles.socialKind}>{s.kind === "telegram" ? t.info.telegram : t.info.instagram}</span>
-                </span>
-                <ExternalIcon size={16} className={styles.socialExternal} />
-              </a>
-            </li>
-          ))}
+          {socials.map((s) => {
+            const Logo = logo[s.kind];
+            return (
+              <li key={s.href}>
+                <a
+                  href={s.href}
+                  className={styles.socialCard}
+                  data-kind={s.kind}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${s.platform} ${s.handle}`}
+                >
+                  <span className={styles.socialLogo} aria-hidden="true">
+                    <Logo size={24} />
+                  </span>
+                  <span className={styles.socialText}>
+                    <span className={styles.socialPlatform}>{s.platform}</span>
+                    <span className={styles.socialHandle}>{s.handle}</span>
+                  </span>
+                  <ExternalIcon size={16} className={styles.socialGo} />
+                </a>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Card>
