@@ -1063,6 +1063,39 @@
   overflow-wrap: anywhere;
 }
 
+/* Replace / Delete under an uploaded item; the replacement's progress above them. */
+.mediaActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 -4px;
+}
+
+.mediaActions .linkBtn {
+  padding-inline: 4px;
+}
+
+label.linkBtn {
+  cursor: pointer;
+}
+
+label.linkBtn[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.mediaSwap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.mediaSwap .uploadBar {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ── Accepting an order (admin or the kitchen's signed-in device) ───── */
 .acceptBtn {
   display: inline-flex;

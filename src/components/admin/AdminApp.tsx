@@ -10,6 +10,7 @@ import { LOCALE_COOKIE, isLocale, localeLabels, localeNames, locales, type Local
 import { ui, type UI } from "@/i18n/ui";
 import { formatPrice } from "@/lib/format";
 import { formatAgo, formatStamp } from "@/lib/intl";
+import { imageLoader, isUploadedMedia } from "@/lib/media-url";
 import { builtInDishes, reloadMenu, useLiveMenu } from "@/lib/menu-live";
 import { orderTypeOf } from "@/lib/order-type";
 import { ADMIN_PUSH, disablePush, enablePush, readPushStatus, updatePushLanguage, type PushStatus } from "@/lib/push-client";
@@ -1019,7 +1020,7 @@ type DishForm = {
 };
 
 const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" });
-const isUploaded = (src?: string) => Boolean(src?.startsWith("/api/gallery/file/"));
+const isUploaded = isUploadedMedia;
 
 /**
  * Menu management: edit names, prices, descriptions and photos; add dishes;
@@ -1032,6 +1033,7 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
   const [form, setForm] = useState<DishForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -1097,8 +1099,9 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
     const file = files?.[0];
     if (!file || photoBusy) return;
     setPhotoBusy(true);
+    setPhotoProgress(0);
     setError(null);
-    const failure = await uploadMedia(file, "/api/admin/menu/photo", t, () => {}, (body) => {
+    const failure = await uploadMedia(file, "/api/admin/menu/photo", t, setPhotoProgress, (body) => {
       const b = body as { file: string; width: number; height: number; src: string };
       setForm((f) => f && { ...f, photo: { file: b.file, width: b.width, height: b.height }, preview: b.src });
     });
@@ -1197,7 +1200,7 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
             )}
             <label className={styles.secondaryBtn} aria-disabled={photoBusy || undefined}>
               <GalleryIcon size={17} />
-              {photoBusy ? t.admin.menu.uploading : t.admin.menu.choosePhoto}
+              {photoBusy ? (photoProgress >= 1 ? t.admin.gallery.processing : `${t.admin.menu.uploading} ${Math.round(photoProgress * 100)}%`) : t.admin.menu.choosePhoto}
               <input type="file" accept={mediaAccept(true)} hidden disabled={photoBusy} onChange={(e) => pickPhoto(e.target.files)} />
             </label>
             {isUploaded(form.preview ?? undefined) && (
@@ -1248,7 +1251,7 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
               {shown.map(({ dish, custom, active }) => (
                 <li key={dish.id} className={styles.menuRow} data-off={!active || undefined}>
                   {dish.photo ? (
-                    <Image src={dish.photo.src} alt="" width={56} height={42} className={styles.menuThumb} />
+                    <Image src={dish.photo.src} loader={imageLoader(dish.photo.src.src)} alt="" width={56} height={42} className={styles.menuThumb} />
                   ) : (
                     <span className={styles.menuThumb} />
                   )}
@@ -1946,7 +1949,14 @@ async function heicToJpeg(file: File): Promise<Blob | null> {
  * Uploads one photo/video as the raw request body with upload progress (XMLHttpRequest — fetch has none).
  * Returns null when done, or the message to show. `onDone` gets the server's reply.
  */
-async function uploadMedia(file: File, url: string, t: UI, onProgress: (p: number) => void, onDone?: (body: unknown) => void): Promise<string | null> {
+async function uploadMedia(
+  file: File,
+  url: string,
+  t: UI,
+  onProgress: (p: number) => void,
+  onDone?: (body: unknown) => void,
+  method: "POST" | "PUT" = "POST",
+): Promise<string | null> {
   let body: Blob = file;
   let type = file.type || MEDIA_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""] || "";
   if (isHeic(file)) {
@@ -1959,7 +1969,7 @@ async function uploadMedia(file: File, url: string, t: UI, onProgress: (p: numbe
   if (body.size > (type.startsWith("video/") ? 95 : 40) * MB) return t.admin.gallery.tooLarge;
   const reply = await new Promise<{ status: number; json: { error?: string } | null }>((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
+    xhr.open(method, url);
     xhr.setRequestHeader("Content-Type", type);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
@@ -1974,11 +1984,12 @@ async function uploadMedia(file: File, url: string, t: UI, onProgress: (p: numbe
     xhr.onerror = xhr.onabort = () => resolve({ status: 0, json: null });
     xhr.send(body);
   });
-  if (reply.status === 201) {
+  if (reply.status === 200 || reply.status === 201) {
     onDone?.(reply.json);
     return null;
   }
   const code = reply.json?.error;
+  if (code === "storage_not_configured") return t.admin.gallery.storageMissing;
   return reply.status === 413 ? t.admin.gallery.tooLarge : code === "unsupported_type" || code === "unreadable_image" ? t.admin.gallery.badType : t.admin.gallery.failed;
 }
 
@@ -1989,6 +2000,8 @@ function GalleryCard({ t }: { t: UI }) {
   const [caption, setCaption] = useState("");
   const [queue, setQueue] = useState<UploadItem[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Replacing an uploaded item's file: its progress, then done or the error.
+  const [swap, setSwap] = useState<{ id: string; progress: number; done?: boolean; error?: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const chain = useRef<Promise<void>>(Promise.resolve()); // one upload at a time, in order
   const nextKey = useRef(0);
@@ -2034,6 +2047,17 @@ function GalleryCard({ t }: { t: UI }) {
     await fetch(`/api/admin/gallery/${encodeURIComponent(id)}`, { method: "POST" });
     load();
   };
+  // The old file stays until the new one is stored — a failed replacement changes nothing.
+  const replace = async (id: string, input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || (swap && !swap.done && !swap.error)) return;
+    setSwap({ id, progress: 0 });
+    const error = await uploadMedia(file, `/api/admin/gallery/${encodeURIComponent(id)}`, t, (p) => setSwap({ id, progress: p }), undefined, "PUT");
+    setSwap(error ? { id, progress: 0, error } : { id, progress: 1, done: true });
+    load();
+  };
+  const swapping = Boolean(swap && !swap.done && !swap.error);
 
   const hidden = new Set(data?.hidden ?? []);
   return (
@@ -2085,7 +2109,7 @@ function GalleryCard({ t }: { t: UI }) {
               ) : (
                 <>
                   <progress className={styles.uploadBar} max={1} value={i.progress} />
-                  <span className={styles.uploadPct}>{Math.round(i.progress * 100)}%</span>
+                  <span className={styles.uploadPct}>{i.status === "uploading" && i.progress >= 1 ? t.admin.gallery.processing : `${Math.round(i.progress * 100)}%`}</span>
                 </>
               )}
             </li>
@@ -2105,9 +2129,31 @@ function GalleryCard({ t }: { t: UI }) {
                 <video src={`${m.src}#t=0.1`} muted playsInline preload="metadata" className={styles.mediaThumb} />
               )}
               <span className={styles.mediaCaption}>{m.caption || (m.kind === "video" ? "Video" : "")}</span>
-              <button type="button" className={styles.linkBtn} onClick={() => remove(m.id)}>
-                {confirming === m.id ? t.admin.gallery.confirm : t.admin.gallery.remove}
-              </button>
+              {swap?.id === m.id &&
+                (swap.error ? (
+                  <span className={styles.uploadError} role="alert">
+                    {swap.error}
+                  </span>
+                ) : swap.done ? (
+                  <span className={styles.uploadDone}>
+                    <CheckIcon size={14} />
+                    {t.admin.gallery.done}
+                  </span>
+                ) : (
+                  <span className={styles.mediaSwap}>
+                    <progress className={styles.uploadBar} max={1} value={swap.progress} />
+                    <span className={styles.uploadPct}>{swap.progress >= 1 ? t.admin.gallery.processing : `${Math.round(swap.progress * 100)}%`}</span>
+                  </span>
+                ))}
+              <span className={styles.mediaActions}>
+                <label className={styles.linkBtn} data-tone="plain" aria-disabled={swapping || undefined}>
+                  {t.admin.gallery.replace}
+                  <input type="file" accept={mediaAccept()} hidden disabled={swapping} onChange={(e) => replace(m.id, e.currentTarget)} />
+                </label>
+                <button type="button" className={styles.linkBtn} onClick={() => remove(m.id)} disabled={swap?.id === m.id && swapping}>
+                  {confirming === m.id ? t.admin.gallery.confirm : t.admin.gallery.remove}
+                </button>
+              </span>
             </li>
           ))}
           {builtInGallery.map((g) => (

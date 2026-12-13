@@ -4,7 +4,7 @@ import { dishById, type CategoryId, type Dish } from "@/data/menu";
 import { isCategory, mergeDish, type MenuEdit } from "@/data/menu-edits";
 import { locales, type Localized } from "@/i18n/config";
 import { getDb } from "./db";
-import { removeFiles } from "./media";
+import { isPhotoRef, migrateLocalMedia, releaseMedia, UploadError, verifyStored } from "./media";
 
 /**
  * Menu changes made in the admin dashboard. A dish from menu.ts gets a row only
@@ -46,6 +46,7 @@ const toEdit = (r: Row): MenuEdit => ({
 const getRow = (id: string) => getDb().prepare("SELECT * FROM menu_items WHERE id = ?").get(id) as Row | undefined;
 
 export function menuEdits(): MenuEdit[] {
+  void migrateLocalMedia();
   return (getDb().prepare("SELECT * FROM menu_items ORDER BY rowid").all() as Row[]).map(toEdit);
 }
 
@@ -71,8 +72,6 @@ export type MenuInput = {
   photo?: { file: string; width: number; height: number } | null;
   active: boolean;
 };
-
-const PHOTO_FILE = /^[A-Za-z0-9_-]{8,32}\.jpg$/;
 
 function text(value: unknown, max: number, fallback: string): Localized | null {
   if (!value || typeof value !== "object") return null;
@@ -101,7 +100,7 @@ export function parseMenuInput(body: Record<string, unknown> | null): MenuInput 
   if (!(price === null || (typeof price === "number" && Number.isInteger(price) && price >= 0 && price <= 10_000_000))) return null;
   if (photo !== undefined && photo !== null) {
     const p = photo as Record<string, unknown>;
-    if (typeof p.file !== "string" || !PHOTO_FILE.test(p.file) || !Number.isInteger(p.width) || !Number.isInteger(p.height)) return null;
+    if (typeof p.file !== "string" || !isPhotoRef(p.file) || !Number.isInteger(p.width) || !Number.isInteger(p.height)) return null;
   }
   return {
     id: id as string | undefined,
@@ -125,17 +124,31 @@ function newId(name: string): string {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const thumbOf = (file: string | null) => (file ? file.replace(/\.jpg$/, "-t.jpg") : null);
 
-/** Adds a dish (no id) or saves an edit; null if the dish doesn't exist. */
-export function saveMenuItem(input: MenuInput): MenuEdit | null {
-  const db = getDb();
+/**
+ * Adds a dish (no id) or saves an edit; null if the dish doesn't exist. A new photo must really be
+ * stored before it's saved; the old one is deleted only after the dish points to the new one.
+ */
+export async function saveMenuItem(input: MenuInput): Promise<MenuEdit | null> {
   const base = input.id ? dishById.get(input.id) : undefined;
-  const existing = input.id ? getRow(input.id) : undefined;
-  if (input.id && !base && !(existing && existing.custom === 1 && existing.deleted === 0)) return null;
+  const before = input.id ? getRow(input.id) : undefined;
+  if (input.id && !base && !(before && before.custom === 1 && before.deleted === 0)) return null;
+  const newPhoto = input.photo?.file ?? null;
+  const works = newPhoto && newPhoto !== before?.photo ? await verifyStored(newPhoto) : true;
+  if (works === false) throw new UploadError(400, "photo_missing");
+  const existing = input.id ? getRow(input.id) : undefined; // re-read: the check above waited
+  const oldPhoto = existing?.photo ?? null;
+  const edit = writeMenuItem(input, base, existing);
+  const kept = edit.photo?.file ?? null;
+  // Replaced or removed: delete the old file (only if nothing else uses it). If the new one couldn't be confirmed, keep it.
+  if (oldPhoto && oldPhoto !== kept && (kept === null || works === true)) await releaseMedia(oldPhoto);
+  return edit;
+}
+
+function writeMenuItem(input: MenuInput, base: Dish | undefined, existing: Row | undefined): MenuEdit {
+  const db = getDb();
   const id = input.id ?? newId(input.name.uz);
   const photo = input.photo === undefined ? (existing?.photo ? { file: existing.photo, width: existing.photo_w ?? 1200, height: existing.photo_h ?? 900 } : null) : input.photo;
-  if (existing?.photo && existing.photo !== photo?.file) removeFiles(existing.photo, thumbOf(existing.photo)); // replaced or removed
 
   // For a menu.ts dish only what differs is stored.
   const category = base && input.category === base.category ? null : input.category;
@@ -182,13 +195,13 @@ export function setMenuActive(id: string, active: boolean): boolean {
  * Deletes a dish from the menu. An added dish is removed for good (with its photo and stock);
  * a menu.ts dish is only marked deleted, so it can be restored. Past orders keep their copy.
  */
-export function deleteMenuItem(id: string): boolean {
+export async function deleteMenuItem(id: string): Promise<boolean> {
   const db = getDb();
   const row = getRow(id);
   if (row?.custom === 1) {
     db.prepare("DELETE FROM menu_items WHERE id = ?").run(id);
     db.prepare("DELETE FROM dish_stock WHERE dish_id = ?").run(id);
-    removeFiles(row.photo, thumbOf(row.photo));
+    await releaseMedia(row.photo); // after the dish is gone, and only if nothing else uses the file
     return true;
   }
   if (!dishById.has(id)) return false;

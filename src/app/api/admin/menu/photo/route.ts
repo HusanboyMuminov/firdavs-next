@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     if (!request.body) return errorResponse(400, "invalid_request");
     const mime = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (Number(request.headers.get("content-length") ?? NaN) > MEDIA_LIMITS.photo) return errorResponse(413, "too_large");
-    const u = await storeUpload(request.body, mime, true);
+    const u = await storeUpload(request.body, mime, "menu");
     return json({ file: u.file, width: u.width, height: u.height, src: mediaUrl(u.file), thumb: u.thumb ? mediaUrl(u.thumb) : null }, 201);
   } catch (error) {
     if (error instanceof UploadError) return errorResponse(error.status, error.code);

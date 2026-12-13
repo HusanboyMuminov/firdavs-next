@@ -11,7 +11,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (!isSameOrigin(request)) return errorResponse(403, "forbidden");
   try {
     if (!isAdminRequest(request)) return errorResponse(401, "unauthorized");
-    return deleteMenuItem((await params).id) ? json({ ok: true }) : errorResponse(404, "not_found");
+    return (await deleteMenuItem((await params).id)) ? json({ ok: true }) : errorResponse(404, "not_found");
   } catch (error) {
     unstable_rethrow(error);
     console.error("[api/admin/menu DELETE]", error);

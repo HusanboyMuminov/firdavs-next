@@ -27,7 +27,8 @@ host's environment in production. `.env*` files are gitignored (only `.env.examp
 | `ADMIN_PASSWORD` | `/admin` | At least 8 characters; long and unique. Without it the dashboard stays locked. |
 | `ADMIN_PATH` | hiding `/admin` | A secret word (e.g. `boshqaruv-7k2p`): the dashboard then opens only at `/<ADMIN_PATH>`, and `/admin` shows "not found" to browsers that aren't signed in. Optional — the admin APIs are password-protected either way. |
 | `DATABASE_PATH` | orders, analytics, admin devices, push, guest messages, gallery | SQLite file, default `.data/firdavs.sqlite`. Must be on a **persistent disk**. |
-| `MEDIA_DIR` | gallery uploads | Folder for uploaded photos/videos; default `media/` next to the database file. Must be on the same **persistent disk**. |
+| `CLOUDINARY_URL` | gallery & dish photo uploads | Permanent media storage: `cloudinary://<api_key>:<api_secret>@<cloud_name>` (Cloudinary console → API Keys). Uploads survive deploys and restarts; files already on the server's disk are copied there automatically. Optional `CLOUDINARY_FOLDER` (default `firdavs`). In production, uploads are refused without it (unless `MEDIA_DIR` is set). |
+| `MEDIA_DIR` | uploads without Cloudinary | Folder for uploaded photos/videos; default `media/` next to the database file (development). In production only used when set on purpose — it must be on a **persistent disk**. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | notifications | Generate once: `npx web-push generate-vapid-keys`. Without them the Notifications card is hidden. |
 | `VAPID_SUBJECT` | notifications | `mailto:` address or `https://` URL push services can contact. |
 | `SITE_URL` | link previews | e.g. `https://menu.example.com` (not needed on Vercel). |
@@ -165,8 +166,9 @@ or is removed under **Devices**.
   network this device is on (see "Ordering from the table").
 - **Gallery** — upload photos (JPEG/PNG/WebP, up to 15 MB) and videos (MP4/MOV/WebM, up to 60 MB)
   from any network, with an optional caption; view and delete them, and hide or show the built-in
-  photos. Uploads are streamed to disk and photos are resized once (1600 px + a 640 px thumbnail),
-  so a large file doesn't take up the server's memory.
+  photos. Each upload can be **replaced** (the old file is deleted only after the new one is stored).
+  Uploads are streamed (never held in memory), photos are resized once (1600 px; 640 px thumbnails),
+  and files are kept permanently in Cloudinary (`CLOUDINARY_URL`) — dish photos too.
 - **Devices** — the signed-in devices (e.g. "iPhone · Safari") and when each was last active; remove
   one to sign it out at once.
 - **Guest messages** — every conversation (newest first, with its language and unread count);

@@ -1,23 +1,30 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { finished } from "node:stream/promises";
+import { cloudResized, isCloudUrl, mediaUrl } from "@/lib/media-url";
+import { CloudError, cloudAssetOf, cloudConfig, cloudDestroy, cloudExists, cloudUpload, type CloudAsset, type ResourceType } from "./cloudinary";
 import { getDb } from "./db";
 
 /**
- * Gallery uploads (admin only). Files are streamed straight to disk — never
- * held in memory — and checked by their actual bytes, not just the declared
- * type. Photos are resized once on upload (1600 px + a 640 px thumbnail) so the
- * gallery never serves multi-megabyte originals; videos are stored as is.
+ * The one media service of the site — gallery photos/videos and dish photos (admin only).
  *
- * Files live in MEDIA_DIR (default: a "media" folder next to the database), so
- * they survive restarts on the same persistent disk as the database.
+ * Storage: Cloudinary (permanent: survives deploys, rebuilds and restarts) when CLOUDINARY_URL is
+ * set. Without it, files go to MEDIA_DIR on this server — for development, or in production only
+ * when MEDIA_DIR is set on purpose (a persistent disk). Otherwise uploads are refused rather than
+ * written to a disk a deploy wipes. The database keeps each file's reference: a Cloudinary URL,
+ * or a local file name (older uploads — copied to Cloudinary automatically once it's set up).
+ *
+ * Uploads are streamed to a temporary file (never held in memory) and checked by their actual
+ * bytes, not just the declared type. Photos are resized once (1600 px; 640 px thumbnails),
+ * videos are stored as is. A file is deleted only once nothing in the database points to it.
  */
 
 // Files stream to disk, so size costs no memory. The video limit stays under the 100 MB a request
-// may have on Render (Cloudflare in front of it refuses bigger ones).
+// may have on Render (Cloudflare in front of it refuses bigger ones) and Cloudinary's free plan.
 export const MEDIA_LIMITS = { photo: 40 * 1024 * 1024, video: 95 * 1024 * 1024 } as const;
 
 const TYPES: Record<string, { kind: "photo" | "video"; ext: string }> = {
@@ -35,6 +42,10 @@ export const FILE_TYPES: Record<string, string> = {
   mov: "video/quicktime",
   webm: "video/webm",
 };
+
+/** A file on this server's disk (older uploads, development). */
+const LOCAL_NAME = /^[A-Za-z0-9_-]{8,32}\.(jpg|mp4|mov|webm)$/;
+const LOCAL_PHOTO = /^[A-Za-z0-9_-]{8,32}\.jpg$/;
 
 export class UploadError extends Error {
   constructor(
@@ -70,6 +81,12 @@ export function mediaDir(): string {
   return base;
 }
 
+/** Where new uploads go: Cloudinary, this server's disk, or nowhere (refused — see above). */
+function storage(): "cloud" | "local" | null {
+  if (cloudConfig()) return "cloud";
+  return process.env.NODE_ENV !== "production" || process.env.MEDIA_DIR ? "local" : null;
+}
+
 /** Real file signatures, so a renamed file of another kind is refused. */
 function looksLike(head: Buffer, mime: string): boolean {
   if (mime === "image/jpeg") return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
@@ -92,12 +109,11 @@ type Row = {
   created_at: number;
 };
 
-const fileUrl = (name: string) => `/api/gallery/file/${name}`;
 const toItem = (r: Row): MediaItem => ({
   id: r.id,
   kind: r.kind,
-  src: fileUrl(r.file),
-  thumb: r.thumb ? fileUrl(r.thumb) : null,
+  src: mediaUrl(r.file),
+  thumb: r.thumb ? mediaUrl(r.thumb) : null,
   width: r.width,
   height: r.height,
   caption: r.caption,
@@ -105,7 +121,10 @@ const toItem = (r: Row): MediaItem => ({
   createdAt: r.created_at,
 });
 
+const getRow = (id: string) => getDb().prepare("SELECT * FROM gallery_media WHERE id = ?").get(id) as Row | undefined;
+
 export function listMedia(): MediaItem[] {
+  void migrateLocalMedia();
   return (getDb().prepare("SELECT * FROM gallery_media ORDER BY created_at DESC").all() as Row[]).map(toItem);
 }
 
@@ -119,18 +138,19 @@ export function setBuiltInHidden(itemId: string, hidden: boolean): void {
   else db.prepare("DELETE FROM gallery_hidden WHERE item_id = ?").run(itemId);
 }
 
-export function deleteMedia(id: string): boolean {
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM gallery_media WHERE id = ?").get(id) as Row | undefined;
+/** Removes an uploaded item from the gallery, then its file (unless something else still uses it). */
+export async function deleteMedia(id: string): Promise<boolean> {
+  const row = getRow(id);
   if (!row) return false;
-  db.prepare("DELETE FROM gallery_media WHERE id = ?").run(id);
-  for (const name of [row.file, row.thumb]) if (name) fs.rmSync(mediaPath(name), { force: true });
+  getDb().prepare("DELETE FROM gallery_media WHERE id = ?").run(id);
+  await releaseMedia(row.file);
   return true;
 }
 
 export type StoredUpload = {
   id: string;
   kind: "photo" | "video";
+  /** The reference kept in the database: a Cloudinary URL or a local file name. */
   file: string;
   thumb: string | null;
   mime: string;
@@ -139,33 +159,75 @@ export type StoredUpload = {
   height: number | null;
 };
 
-/** Streams one upload to disk and records it in the gallery. Throws UploadError for anything not allowed. */
+/** Streams one upload to storage and adds it to the gallery. Throws UploadError for anything not allowed. */
 export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string, caption: string): Promise<MediaItem> {
-  const u = await storeUpload(body, mime);
-  getDb()
-    .prepare(
-      "INSERT INTO gallery_media (id, kind, file, thumb, mime, size, width, height, caption, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(u.id, u.kind, u.file, u.thumb, u.mime, u.size, u.width, u.height, caption, Date.now());
-  return toItem(getDb().prepare("SELECT * FROM gallery_media WHERE id = ?").get(u.id) as Row);
+  const u = await storeUpload(body, mime, "gallery");
+  try {
+    getDb()
+      .prepare(
+        "INSERT INTO gallery_media (id, kind, file, thumb, mime, size, width, height, caption, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(u.id, u.kind, u.file, u.thumb, u.mime, u.size, u.width, u.height, caption, Date.now());
+  } catch (error) {
+    await releaseMedia(u.file); // not saved: don't leave the file behind
+    throw error;
+  }
+  return toItem(getRow(u.id)!);
 }
 
 /**
- * Streams one upload to disk (photos resized to 1600 px + a 640 px thumbnail) without
- * listing it anywhere — e.g. a dish photo. `photoOnly` refuses videos.
+ * Replaces an uploaded item's file; its caption and place stay. The new file is stored and checked
+ * first, then the database points to it, and only then is the old file deleted. If anything fails,
+ * the item keeps its old file. null = no such item.
  */
-export async function storeUpload(body: ReadableStream<Uint8Array>, mime: string, photoOnly = false): Promise<StoredUpload> {
+export async function replaceMedia(id: string, body: ReadableStream<Uint8Array>, mime: string): Promise<MediaItem | null> {
+  const old = getRow(id);
+  if (!old) {
+    await body.cancel().catch(() => {});
+    return null;
+  }
+  const u = await storeUpload(body, mime, "gallery");
+  const works = await verifyStored(u.file);
+  if (works === false) {
+    await releaseMedia(u.file);
+    throw new UploadError(502, "storage_failed");
+  }
+  let changed = 0;
+  try {
+    changed = getDb()
+      .prepare("UPDATE gallery_media SET kind = ?, file = ?, thumb = ?, mime = ?, size = ?, width = ?, height = ? WHERE id = ? AND file = ?")
+      .run(u.kind, u.file, u.thumb, u.mime, u.size, u.width, u.height, id, old.file).changes;
+  } finally {
+    if (!changed) await releaseMedia(u.file); // deleted or replaced meanwhile, or not saved
+  }
+  if (!changed) return null;
+  if (works) await releaseMedia(old.file);
+  else console.warn("[media] new file not confirmed yet; the old one is kept:", old.file);
+  return toItem(getRow(id)!);
+}
+
+/**
+ * Streams one upload to storage (photos resized to 1600 px) without listing it anywhere — the
+ * caller saves the reference. "menu" (dish photos) refuses videos.
+ */
+export async function storeUpload(body: ReadableStream<Uint8Array>, mime: string, purpose: "gallery" | "menu"): Promise<StoredUpload> {
   const type = TYPES[mime];
-  if (!type || (photoOnly && type.kind !== "photo")) throw new UploadError(415, "unsupported_type");
+  if (!type || (purpose === "menu" && type.kind !== "photo")) {
+    await body.cancel().catch(() => {});
+    throw new UploadError(415, "unsupported_type");
+  }
+  const store = storage();
   const limit = MEDIA_LIMITS[type.kind];
   const id = randomBytes(9).toString("base64url");
-  const tmp = mediaPath(`${id}.upload`);
+  // Cloud: only a temporary working copy here, deleted as soon as the file is stored.
+  const tmp = store === "local" ? mediaPath(`${id}.upload`) : path.join(os.tmpdir(), `firdavs-${id}.upload`);
   let size = 0;
   let head = Buffer.alloc(0);
   let checked = false;
-  let failure: UploadError | null = null;
+  // No storage: still read the request (within the limit) so the reply reaches the browser.
+  let failure: UploadError | null = store ? null : new UploadError(503, "storage_not_configured");
   const reader = body.getReader();
-  const out = fs.createWriteStream(tmp);
+  const out = store ? fs.createWriteStream(tmp) : null;
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -187,53 +249,183 @@ export async function storeUpload(body: ReadableStream<Uint8Array>, mime: string
           }
         }
       }
-      if (!out.write(value)) await once(out, "drain");
+      if (out && !out.write(value)) await once(out, "drain");
     }
     if (!checked) failure ??= new UploadError(415, "unsupported_type");
   } catch {
     failure ??= new UploadError(400, "upload_failed");
   } finally {
-    out.end();
-    await finished(out).catch(() => {});
+    if (out) {
+      out.end();
+      await finished(out).catch(() => {});
+    }
   }
-  if (failure) {
+  if (failure || !store) {
     fs.rmSync(tmp, { force: true });
-    throw failure;
+    throw failure ?? new UploadError(503, "storage_not_configured");
   }
 
   if (type.kind === "video") {
-    const file = `${id}.${type.ext}`;
-    fs.renameSync(tmp, mediaPath(file));
-    return { id, kind: "video", file, thumb: null, mime, size, width: null, height: null };
-  } else {
-    const file = `${id}.jpg`;
-    const thumb = `${id}-t.jpg`;
+    if (store === "local") {
+      const file = `${id}.${type.ext}`;
+      fs.renameSync(tmp, mediaPath(file));
+      return { id, kind: "video", file, thumb: null, mime, size, width: null, height: null };
+    }
+    try {
+      const asset = await toCloud(tmp, "video", purpose, id);
+      return { id, kind: "video", file: asset.url, thumb: null, mime, size: asset.bytes, width: null, height: null };
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  }
+
+  const local = store === "local";
+  const file = local ? `${id}.jpg` : `${tmp}.jpg`;
+  const thumb = `${id}-t.jpg`;
+  try {
+    let big: { size: number; width: number; height: number };
     try {
       const sharp = (await import("sharp")).default;
       sharp.cache(false); // keep memory flat on small servers
       sharp.concurrency(1);
       const options = { limitInputPixels: 50_000_000, failOn: "error" as const };
-      const big = await sharp(tmp, options)
+      big = await sharp(tmp, options)
         .rotate()
         .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
         .jpeg({ quality: 82, mozjpeg: true })
-        .toFile(mediaPath(file));
-      await sharp(tmp, options)
-        .rotate()
-        .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 78, mozjpeg: true })
-        .toFile(mediaPath(thumb));
-      return { id, kind: "photo", file, thumb, mime: "image/jpeg", size: big.size, width: big.width, height: big.height };
+        .toFile(local ? mediaPath(file) : file);
+      if (local) {
+        await sharp(tmp, options)
+          .rotate()
+          .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 78, mozjpeg: true })
+          .toFile(mediaPath(thumb));
+      }
     } catch {
-      for (const name of [file, thumb]) fs.rmSync(mediaPath(name), { force: true });
+      if (local) for (const name of [file, thumb]) fs.rmSync(mediaPath(name), { force: true });
       throw new UploadError(415, "unreadable_image");
-    } finally {
-      fs.rmSync(tmp, { force: true });
+    }
+    if (local) return { id, kind: "photo", file, thumb, mime: "image/jpeg", size: big.size, width: big.width, height: big.height };
+    const asset = await toCloud(file, "image", purpose, id);
+    return {
+      id,
+      kind: "photo",
+      file: asset.url,
+      thumb: cloudResized(asset.url, 640, 78), // the CDN makes the thumbnail
+      mime: "image/jpeg",
+      size: asset.bytes,
+      width: asset.width ?? big.width,
+      height: asset.height ?? big.height,
+    };
+  } finally {
+    fs.rmSync(tmp, { force: true });
+    if (!local) fs.rmSync(file, { force: true });
+  }
+}
+
+/** Puts a file into Cloudinary (a photo is tried twice if the network or Cloudinary fails). */
+async function toCloud(file: string, type: ResourceType, purpose: string, id: string): Promise<CloudAsset> {
+  const cfg = cloudConfig()!;
+  const publicId = `${cfg.folder}/${purpose}/${id}`;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      // Videos: answer within Cloudflare's 100-second limit instead of being cut off.
+      return await cloudUpload(cfg, file, type, publicId, ["firdavs", purpose], type === "video" ? 85_000 : 30_000);
+    } catch (error) {
+      const status = error instanceof CloudError ? error.status : 0;
+      console.error(`[media] Cloudinary upload failed (${type}, attempt ${attempt}):`, status, error instanceof Error ? error.message : error);
+      const transient = status === 0 || status === 420 || status === 429 || status >= 500;
+      if (type === "video" || attempt >= 2 || !transient) throw new UploadError(502, "storage_failed");
     }
   }
 }
 
-/** Removes stored files (e.g. a replaced dish photo). */
-export function removeFiles(...names: (string | null | undefined)[]): void {
-  for (const name of names) if (name) fs.rmSync(mediaPath(name), { force: true });
+/** A dish-photo reference the dashboard may save: a local photo, or a photo stored in this site's Cloudinary folder. */
+export function isPhotoRef(ref: string): boolean {
+  if (LOCAL_PHOTO.test(ref)) return true;
+  const cfg = cloudConfig();
+  return Boolean(cfg && cloudAssetOf(cfg, ref)?.type === "image");
+}
+
+/** Whether a stored file is really there: true / false, or null when it couldn't be checked. */
+export async function verifyStored(ref: string): Promise<boolean | null> {
+  if (!isCloudUrl(ref)) return LOCAL_NAME.test(ref) && fs.existsSync(mediaPath(ref));
+  const cfg = cloudConfig();
+  const asset = cfg && cloudAssetOf(cfg, ref);
+  return asset ? cloudExists(cfg, asset.type, asset.publicId) : false;
+}
+
+/** Still used by a gallery item or a dish? */
+function isReferenced(ref: string): boolean {
+  return Boolean(
+    getDb().prepare("SELECT 1 FROM gallery_media WHERE file = ? OR thumb = ? UNION ALL SELECT 1 FROM menu_items WHERE photo = ? LIMIT 1").get(ref, ref, ref),
+  );
+}
+
+/**
+ * Deletes a stored file once no gallery item and no dish refers to it any more. Only files this site
+ * uploaded are ever touched. Never throws — a file that can't be deleted just stays.
+ */
+export async function releaseMedia(ref: string | null | undefined): Promise<void> {
+  if (!ref || isReferenced(ref)) return;
+  try {
+    if (isCloudUrl(ref)) {
+      const cfg = cloudConfig();
+      const asset = cfg && cloudAssetOf(cfg, ref);
+      if (asset && !(await cloudDestroy(cfg, asset.type, asset.publicId))) console.warn("[media] Cloudinary didn't delete", asset.publicId);
+    } else if (LOCAL_NAME.test(ref)) {
+      for (const name of new Set([ref, ref.replace(/\.jpg$/, "-t.jpg")])) fs.rmSync(mediaPath(name), { force: true });
+    }
+  } catch (error) {
+    console.error("[media] couldn't delete", ref, error instanceof Error ? error.message : error);
+  }
+}
+
+type GlobalWithMigration = typeof globalThis & { __firdavsMediaMigration?: Promise<void> };
+
+/**
+ * Once per server start, when Cloudinary is set up: copies uploads still kept on this server's disk
+ * to Cloudinary and points the database at the copies. Local files are kept as they are; a file
+ * that's missing or fails stays as it was and is tried again on the next start.
+ */
+export function migrateLocalMedia(): Promise<void> {
+  if (!cloudConfig()) return Promise.resolve();
+  const g = globalThis as GlobalWithMigration;
+  g.__firdavsMediaMigration ??= moveLocalFiles().catch((error) => console.error("[media] migration stopped:", error));
+  return g.__firdavsMediaMigration;
+}
+
+async function moveLocalFiles(): Promise<void> {
+  const db = getDb();
+  const gallery = db.prepare("SELECT id, kind, file FROM gallery_media WHERE file NOT LIKE 'https://%'").all() as Pick<Row, "id" | "kind" | "file">[];
+  const dishes = db.prepare("SELECT id, photo FROM menu_items WHERE photo IS NOT NULL AND photo NOT LIKE 'https://%'").all() as { id: string; photo: string }[];
+  const jobs = [
+    ...gallery.map((r) => ({ name: r.file, type: (r.kind === "video" ? "video" : "image") as ResourceType, purpose: "gallery", rowId: r.id })),
+    ...dishes.map((r) => ({ name: r.photo, type: "image" as ResourceType, purpose: "menu", rowId: r.id })),
+  ];
+  if (jobs.length === 0) return;
+  let moved = 0;
+  let missing = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    if (!LOCAL_NAME.test(job.name) || !fs.existsSync(mediaPath(job.name))) {
+      missing++;
+      continue;
+    }
+    try {
+      // The same id as the local file: a retry after a crash finds the copy already stored.
+      const asset = await toCloud(mediaPath(job.name), job.type, job.purpose, job.name.replace(/\.[a-z0-9]+$/, ""));
+      const changed =
+        job.purpose === "gallery"
+          ? db
+              .prepare("UPDATE gallery_media SET file = ?, thumb = ? WHERE id = ? AND file = ?")
+              .run(asset.url, job.type === "image" ? cloudResized(asset.url, 640, 78) : null, job.rowId, job.name).changes
+          : db.prepare("UPDATE menu_items SET photo = ? WHERE id = ? AND photo = ?").run(asset.url, job.rowId, job.name).changes;
+      if (changed) moved++;
+      else await releaseMedia(asset.url); // changed meanwhile by an admin: the copy isn't needed
+    } catch {
+      failed++;
+    }
+  }
+  console.info(`[media] copied ${moved} local file(s) to Cloudinary` + (missing ? `, ${missing} missing on disk` : "") + (failed ? `, ${failed} failed (retried next start)` : ""));
 }

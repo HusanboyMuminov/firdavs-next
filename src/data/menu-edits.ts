@@ -1,5 +1,6 @@
 import type { StaticImageData } from "next/image";
 import { locales, type Localized } from "@/i18n/config";
+import { mediaUrl } from "@/lib/media-url";
 import { categories, type CategoryId, type Dish } from "./menu";
 
 /**
@@ -16,7 +17,7 @@ export type MenuEdit = {
   description?: Localized;
   /** Present when the price was edited (null = not shown, priced by staff). */
   price?: number | null;
-  /** An uploaded photo (served from the media folder). */
+  /** An uploaded photo: a Cloudinary URL, or a file in the media folder. */
   photo?: { file: string; width: number; height: number };
   active: boolean;
   deleted: boolean;
@@ -26,8 +27,8 @@ export type MenuEdit = {
 export const EMPTY_TEXT: Localized = { uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" };
 export const isCategory = (value: unknown): value is CategoryId => categories.some((c) => c.id === value);
 
-/** The URL of an uploaded file (same route as the gallery files). */
-export const mediaUrl = (file: string) => `/api/gallery/file/${file}`;
+/** The URL of an uploaded file (Cloudinary, or the same route as the gallery files). */
+export { mediaUrl };
 
 /**
  * Edits saved before a language was added have no text for it: use the dish's

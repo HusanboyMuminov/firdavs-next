@@ -4,6 +4,7 @@ import Image, { getImageProps } from "next/image";
 import { useState } from "react";
 import { preload } from "react-dom";
 import type { Photo } from "@/data/photos";
+import { imageLoader } from "@/lib/media-url";
 import { StarMark } from "./Ornament";
 import styles from "./DishImage.module.css";
 
@@ -31,7 +32,7 @@ export function preloadDishPhoto(photo?: Photo) {
   if (!photo || preloaded.has(photo.src.src)) return;
   preloaded.add(photo.src.src);
   try {
-    const { props } = getImageProps({ src: photo.src, alt: "", fill: true, sizes: SHEET_IMAGE_SIZES });
+    const { props } = getImageProps({ src: photo.src, alt: "", fill: true, sizes: SHEET_IMAGE_SIZES, loader: imageLoader(photo.src.src) });
     preload(props.src, {
       as: "image",
       imageSrcSet: props.srcSet,
@@ -66,6 +67,7 @@ export function DishImage({
           // previous dish's picture until the next one has loaded.
           key={photo.src.src}
           src={photo.src}
+          loader={imageLoader(photo.src.src)} // an uploaded photo in Cloudinary is resized by its CDN
           alt={alt}
           fill
           sizes={sizes}
