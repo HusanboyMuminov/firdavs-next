@@ -8,6 +8,7 @@ import { finished } from "node:stream/promises";
 import { cloudResized, isCloudUrl, mediaUrl } from "@/lib/media-url";
 import { CloudError, cloudAssetOf, cloudConfig, cloudDestroy, cloudExists, cloudUpload, type CloudAsset, type ResourceType } from "./cloudinary";
 import { getDb } from "./db";
+import { saveMediaRecords } from "./media-records";
 
 /**
  * The one media service of the site — gallery photos/videos and dish photos (admin only).
@@ -136,6 +137,7 @@ export function setBuiltInHidden(itemId: string, hidden: boolean): void {
   const db = getDb();
   if (hidden) db.prepare("INSERT OR IGNORE INTO gallery_hidden (item_id) VALUES (?)").run(itemId);
   else db.prepare("DELETE FROM gallery_hidden WHERE item_id = ?").run(itemId);
+  void saveMediaRecords(); // kept in Cloudinary too (see media-records.ts)
 }
 
 /** Removes an uploaded item from the gallery, then its file (unless something else still uses it). */
@@ -143,7 +145,8 @@ export async function deleteMedia(id: string): Promise<boolean> {
   const row = getRow(id);
   if (!row) return false;
   getDb().prepare("DELETE FROM gallery_media WHERE id = ?").run(id);
-  await releaseMedia(row.file);
+  // The file goes once the saved records no longer list it (else it's kept).
+  if (await saveMediaRecords()) await releaseMedia(row.file);
   return true;
 }
 
@@ -172,6 +175,7 @@ export async function saveUpload(body: ReadableStream<Uint8Array>, mime: string,
     await releaseMedia(u.file); // not saved: don't leave the file behind
     throw error;
   }
+  await saveMediaRecords();
   return toItem(getRow(u.id)!);
 }
 
@@ -201,8 +205,9 @@ export async function replaceMedia(id: string, body: ReadableStream<Uint8Array>,
     if (!changed) await releaseMedia(u.file); // deleted or replaced meanwhile, or not saved
   }
   if (!changed) return null;
-  if (works) await releaseMedia(old.file);
-  else console.warn("[media] new file not confirmed yet; the old one is kept:", old.file);
+  const saved = await saveMediaRecords();
+  if (works && saved) await releaseMedia(old.file);
+  else console.warn("[media] new file not confirmed (or records not saved) yet; the old one is kept:", old.file);
   return toItem(getRow(id)!);
 }
 
@@ -479,5 +484,6 @@ async function moveLocalFiles(): Promise<void> {
       failed++;
     }
   }
+  if (moved) await saveMediaRecords();
   console.info(`[media] copied ${moved} local file(s) to Cloudinary` + (missing ? `, ${missing} missing on disk` : "") + (failed ? `, ${failed} failed (retried next start)` : ""));
 }

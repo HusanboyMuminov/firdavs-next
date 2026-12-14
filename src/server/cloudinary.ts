@@ -129,6 +129,36 @@ export async function cloudExists(cfg: Config, type: ResourceType, publicId: str
   }
 }
 
+/** Saves a small text file (Cloudinary "raw") under a fixed id, replacing the one before. Throws if it isn't stored. */
+export async function cloudPutText(cfg: Config, publicId: string, text: string): Promise<void> {
+  const form = signed(cfg, { invalidate: "true", overwrite: "true", public_id: publicId, timestamp: timestamp() });
+  form.append("file", new Blob([text], { type: "application/json" }), publicId.split("/").pop());
+  const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/raw/upload`, { method: "POST", body: form }, 20_000);
+  const error = (body?.error as { message?: string } | undefined)?.message;
+  if (status !== 200 || !body || error || body.public_id !== publicId) throw new CloudError(status, error ?? "upload_failed");
+}
+
+/** Reads such a file back: its text, or null when there is none. Throws when Cloudinary can't be asked. */
+export async function cloudGetText(cfg: Config, publicId: string): Promise<string | null> {
+  const id = publicId.split("/").map(encodeURIComponent).join("/");
+  const auth = Buffer.from(`${cfg.key}:${cfg.secret}`).toString("base64");
+  // The current version's address — each version has its own, so no cache can serve an older one.
+  const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/resources/raw/upload/${id}`, { headers: { Authorization: `Basic ${auth}` } }, 10_000);
+  if (status === 404) return null;
+  const url = typeof body?.secure_url === "string" ? body.secure_url : "";
+  if (status !== 200 || !url.startsWith(`https://res.cloudinary.com/${cfg.cloud}/raw/upload/`)) throw new CloudError(status, "lookup_failed");
+  // CLOUDINARY_DELIVERY_URL: tests only (a local stand-in for res.cloudinary.com).
+  const delivery = process.env.CLOUDINARY_DELIVERY_URL?.trim().replace(/\/+$/, "");
+  let response: Response;
+  try {
+    response = await fetch(delivery ? url.replace("https://res.cloudinary.com", delivery) : url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  } catch (error) {
+    throw new CloudError(0, error instanceof Error ? error.name : "network");
+  }
+  if (!response.ok) throw new CloudError(response.status, "download_failed");
+  return response.text();
+}
+
 const ASSET_URL = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video)\/upload\/v\d+\/(.+)\.[A-Za-z0-9]+$/;
 
 /** The stored file behind a URL — only for files of this cloud, in this site's folder. */

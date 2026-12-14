@@ -5,6 +5,7 @@ import { isCategory, mergeDish, type MenuEdit } from "@/data/menu-edits";
 import { locales, type Localized } from "@/i18n/config";
 import { getDb } from "./db";
 import { isPhotoRef, migrateLocalMedia, releaseMedia, UploadError, verifyStored } from "./media";
+import { saveMediaRecords } from "./media-records";
 
 /**
  * Menu changes made in the admin dashboard. A dish from menu.ts gets a row only
@@ -139,9 +140,11 @@ export async function saveMenuItem(input: MenuInput): Promise<MenuEdit | null> {
   const existing = input.id ? getRow(input.id) : undefined; // re-read: the check above waited
   const oldPhoto = existing?.photo ?? null;
   const edit = writeMenuItem(input, base, existing);
+  const saved = await saveMediaRecords(); // kept in Cloudinary too (see media-records.ts)
   const kept = edit.photo?.file ?? null;
-  // Replaced or removed: delete the old file (only if nothing else uses it). If the new one couldn't be confirmed, keep it.
-  if (oldPhoto && oldPhoto !== kept && (kept === null || works === true)) await releaseMedia(oldPhoto);
+  // Replaced or removed: delete the old file (only if nothing else uses it, and once the saved records no
+  // longer point to it). If the new one couldn't be confirmed, keep it.
+  if (oldPhoto && oldPhoto !== kept && (kept === null || works === true) && saved) await releaseMedia(oldPhoto);
   return edit;
 }
 
@@ -185,10 +188,12 @@ function writeMenuItem(input: MenuInput, base: Dish | undefined, existing: Row |
 /** Switches a dish on or off for guests (it stays in the dashboard). */
 export function setMenuActive(id: string, active: boolean): boolean {
   const db = getDb();
-  if (getRow(id)) return db.prepare("UPDATE menu_items SET active = ?, updated_at = ? WHERE id = ? AND deleted = 0").run(active ? 1 : 0, Date.now(), id).changes > 0;
-  if (!dishById.has(id)) return false;
-  db.prepare("INSERT INTO menu_items (id, custom, price_set, active, deleted, updated_at) VALUES (?, 0, 0, ?, 0, ?)").run(id, active ? 1 : 0, Date.now());
-  return true;
+  let changed = false;
+  if (getRow(id)) changed = db.prepare("UPDATE menu_items SET active = ?, updated_at = ? WHERE id = ? AND deleted = 0").run(active ? 1 : 0, Date.now(), id).changes > 0;
+  else if (!dishById.has(id)) return false;
+  else changed = db.prepare("INSERT INTO menu_items (id, custom, price_set, active, deleted, updated_at) VALUES (?, 0, 0, ?, 0, ?)").run(id, active ? 1 : 0, Date.now()).changes > 0;
+  if (changed) void saveMediaRecords();
+  return changed;
 }
 
 /**
@@ -201,16 +206,20 @@ export async function deleteMenuItem(id: string): Promise<boolean> {
   if (row?.custom === 1) {
     db.prepare("DELETE FROM menu_items WHERE id = ?").run(id);
     db.prepare("DELETE FROM dish_stock WHERE dish_id = ?").run(id);
-    await releaseMedia(row.photo); // after the dish is gone, and only if nothing else uses the file
+    // after the dish is gone (also from the saved records), and only if nothing else uses the file
+    if (await saveMediaRecords()) await releaseMedia(row.photo);
     return true;
   }
   if (!dishById.has(id)) return false;
   if (row) db.prepare("UPDATE menu_items SET deleted = 1, updated_at = ? WHERE id = ?").run(Date.now(), id);
   else db.prepare("INSERT INTO menu_items (id, custom, price_set, active, deleted, updated_at) VALUES (?, 0, 0, 1, 1, ?)").run(id, Date.now());
+  await saveMediaRecords();
   return true;
 }
 
 /** Brings back a deleted menu.ts dish. */
 export function restoreMenuItem(id: string): boolean {
-  return getDb().prepare("UPDATE menu_items SET deleted = 0, active = 1, updated_at = ? WHERE id = ? AND custom = 0").run(Date.now(), id).changes > 0;
+  const changed = getDb().prepare("UPDATE menu_items SET deleted = 0, active = 1, updated_at = ? WHERE id = ? AND custom = 0").run(Date.now(), id).changes > 0;
+  if (changed) void saveMediaRecords();
+  return changed;
 }
