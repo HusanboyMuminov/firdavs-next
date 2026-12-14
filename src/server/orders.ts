@@ -253,10 +253,10 @@ function acceptSafely(id: number) {
   }
 }
 
-/** The SMS that tells the kitchen an order is cancelled (fixed text for the staff). */
-export const cancelText = (order: Order) => `BUYURTMA BEKOR QILINMOQDA! Order ID: #${order.number}. Mijoz buyurtmani bekor qilmoqchi.`;
+/** The message that tells the kitchen an order is cancelled (fixed text for the staff). */
+export const cancelText = (order: Order) => `BUYURTMA BEKOR QILINMOQDA! Order ID: #${order.number}. Stol: ${order.table}. Mijoz buyurtmani bekor qilmoqchi.`;
 
-/** How the kitchen was told: by the server ("sent", see `via`), or — "not_configured"/"failed" — the guest's own SMS app. */
+/** Whether the server told the kitchen ("sent"), or couldn't ("failed", or "not_configured": no SMS provider / Telegram bot). */
 export type KitchenNotice = "sent" | "failed" | "not_configured";
 
 export type CancelResult =
@@ -267,10 +267,11 @@ export type CancelResult =
 
 /**
  * The one cancellation service for SMS and Telegram orders (only the guest's browser knows the request id).
- * An order the kitchen has can be cancelled within 3 minutes of being placed, then the kitchen is told once;
+ * An order the kitchen has can be cancelled within 3 minutes of being placed, then the server tells the kitchen
+ * once, on the order's own channel only (SMS order: the SMS provider; Telegram order: the bot — never mixed);
  * after that it's refused ("too_late") and nothing is sent. An order that never reached the kitchen (its
- * sending failed) can be cancelled any time and needs no SMS. One atomic update decides, so a double tap or
- * two devices can't cancel twice or send two SMS. The cancelled order stays on the admin list.
+ * sending failed) can be cancelled any time and needs no message. One atomic update decides, so a double tap
+ * or two devices can't cancel twice or send twice. The cancelled order stays on the admin list.
  */
 export async function cancelOrder(requestId: string, now = Date.now()): Promise<CancelResult> {
   const db = getDb();
@@ -297,27 +298,18 @@ export async function cancelOrder(requestId: string, now = Date.now()): Promise<
   const order = toOrder({ ...row, sms_status: "cancelled" });
   if (!delivered) return { order, changed: true, kitchen: null, text: null };
   const text = cancelText(order);
-  // The kitchen hears it where it got the order: a Telegram order in the Telegram chat (if that fails,
-  // by SMS); an SMS order by SMS. No server SMS: the guest's SMS app (the guest taps Send).
-  if (row.channel === "telegram" && telegramReady()) {
-    try {
-      await sendTelegram(text);
-      return { order, changed: true, kitchen: "sent", text, via: "telegram" };
-    } catch (error) {
-      console.error(`[orders] cancellation Telegram message for order #${order.id} failed:`, error);
-    }
+  // Sent once (no retry: a timed-out send may have arrived — never twice). If it can't be sent, the order
+  // stays cancelled and the guest is asked to call (the admins' devices are alerted either way).
+  const via = row.channel === "telegram" ? "telegram" : "sms";
+  if (via === "telegram" ? !telegramReady() : !smsProvider()) return { order, changed: true, kitchen: "not_configured", text, via };
+  try {
+    if (via === "telegram") await sendTelegram(text);
+    else await sendSms(kitchenNumber(), text);
+    return { order, changed: true, kitchen: "sent", text, via };
+  } catch (error) {
+    console.error(`[orders] cancellation ${via} message for order #${order.id} failed:`, error);
+    return { order, changed: true, kitchen: "failed", text, via };
   }
-  let kitchen: KitchenNotice = "not_configured";
-  if (smsProvider()) {
-    try {
-      await sendSms(kitchenNumber(), text);
-      return { order, changed: true, kitchen: "sent", text, via: "sms" };
-    } catch (error) {
-      console.error(`[orders] cancellation SMS for order #${order.id} failed:`, error);
-      kitchen = "failed"; // the guest's SMS app sends it instead
-    }
-  }
-  return { order, changed: true, kitchen, text };
 }
 
 /** Deletes guests' in-app notices older than 10 days (orders themselves are kept). */

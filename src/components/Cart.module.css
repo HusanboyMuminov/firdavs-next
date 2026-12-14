@@ -793,11 +793,6 @@
   color: #b7791f;
 }
 
-/* "Send by SMS" under the cancellation notice (the guest's tap opens the SMS app). */
-.noticeAction {
-  margin: 0 20px 10px;
-}
-
 /* Time left to cancel, next to "Cancel order". */
 .cancelLeft {
   margin-left: 8px;

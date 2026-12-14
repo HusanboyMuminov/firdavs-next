@@ -129,24 +129,30 @@ export async function cloudExists(cfg: Config, type: ResourceType, publicId: str
   }
 }
 
-/** Saves a small text file (Cloudinary "raw") under a fixed id, replacing the one before. Throws if it isn't stored. */
-export async function cloudPutText(cfg: Config, publicId: string, text: string): Promise<void> {
+/** Saves a small text file (Cloudinary "raw") under a fixed id, replacing the one before. Returns its new version. */
+export async function cloudPutText(cfg: Config, publicId: string, text: string): Promise<number> {
   const form = signed(cfg, { invalidate: "true", overwrite: "true", public_id: publicId, timestamp: timestamp() });
   form.append("file", new Blob([text], { type: "application/json" }), publicId.split("/").pop());
   const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/raw/upload`, { method: "POST", body: form }, 20_000);
   const error = (body?.error as { message?: string } | undefined)?.message;
   if (status !== 200 || !body || error || body.public_id !== publicId) throw new CloudError(status, error ?? "upload_failed");
+  return Number(body.version) || 0;
 }
 
-/** Reads such a file back: its text, or null when there is none. Throws when Cloudinary can't be asked. */
-export async function cloudGetText(cfg: Config, publicId: string): Promise<string | null> {
+const basicAuth = (cfg: Config) => ({ Authorization: `Basic ${Buffer.from(`${cfg.key}:${cfg.secret}`).toString("base64")}` });
+
+/** Such a file's current version and address, or null when there is none. Throws when Cloudinary can't be asked. */
+export async function cloudTextHead(cfg: Config, publicId: string): Promise<{ version: number; url: string } | null> {
   const id = publicId.split("/").map(encodeURIComponent).join("/");
-  const auth = Buffer.from(`${cfg.key}:${cfg.secret}`).toString("base64");
-  // The current version's address — each version has its own, so no cache can serve an older one.
-  const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/resources/raw/upload/${id}`, { headers: { Authorization: `Basic ${auth}` } }, 10_000);
+  const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/resources/raw/upload/${id}`, { headers: basicAuth(cfg) }, 10_000);
   if (status === 404) return null;
   const url = typeof body?.secure_url === "string" ? body.secure_url : "";
   if (status !== 200 || !url.startsWith(`https://res.cloudinary.com/${cfg.cloud}/raw/upload/`)) throw new CloudError(status, "lookup_failed");
+  return { version: Number(body?.version) || 0, url };
+}
+
+/** Downloads it (the versioned address: no cache can serve an older version). */
+export async function cloudFetchText(url: string): Promise<string> {
   // CLOUDINARY_DELIVERY_URL: tests only (a local stand-in for res.cloudinary.com).
   const delivery = process.env.CLOUDINARY_DELIVERY_URL?.trim().replace(/\/+$/, "");
   let response: Response;
@@ -157,6 +163,27 @@ export async function cloudGetText(cfg: Config, publicId: string): Promise<strin
   }
   if (!response.ok) throw new CloudError(response.status, "download_failed");
   return response.text();
+}
+
+export type CloudListed = { publicId: string; url: string; format: string; bytes: number; width: number | null; height: number | null; createdAt: number };
+
+/** The stored files whose id starts with `prefix` (read only). Throws when Cloudinary can't be asked. */
+export async function cloudList(cfg: Config, type: ResourceType, prefix: string): Promise<CloudListed[]> {
+  const out: CloudListed[] = [];
+  let cursor = "";
+  for (let page = 0; page < 20; page++) {
+    const q = new URLSearchParams({ prefix, max_results: "500", ...(cursor ? { next_cursor: cursor } : {}) });
+    const { status, body } = await call(`${cfg.api}/v1_1/${encodeURIComponent(cfg.cloud)}/resources/${type}/upload?${q}`, { headers: basicAuth(cfg) }, 15_000);
+    if (status !== 200 || !Array.isArray(body?.resources)) throw new CloudError(status, "list_failed");
+    for (const r of body.resources as Record<string, unknown>[]) {
+      const dim = (v: unknown) => (typeof v === "number" && v > 0 ? Math.round(v) : null);
+      if (typeof r.public_id !== "string" || typeof r.secure_url !== "string") continue;
+      out.push({ publicId: r.public_id, url: r.secure_url, format: String(r.format ?? ""), bytes: Number(r.bytes) || 0, width: dim(r.width), height: dim(r.height), createdAt: Date.parse(String(r.created_at)) || Date.now() });
+    }
+    cursor = typeof body.next_cursor === "string" ? body.next_cursor : "";
+    if (!cursor) break;
+  }
+  return out;
 }
 
 const ASSET_URL = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video)\/upload\/v\d+\/(.+)\.[A-Za-z0-9]+$/;

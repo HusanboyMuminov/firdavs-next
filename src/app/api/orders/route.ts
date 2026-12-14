@@ -102,9 +102,9 @@ export async function POST(request: NextRequest) {
 
 /**
  * The guest cancels their order: { requestId } (only their browser knows it). SMS and Telegram orders
- * alike: within 3 minutes of being placed once the kitchen has it (then the kitchen is told once —
- * "kitchen": "sent" by the server, "via" the order's Telegram chat or SMS; else the guest's SMS app
- * sends `text`), any time if it never reached the kitchen.
+ * alike: within 3 minutes of being placed once the kitchen has it (then the server tells the kitchen once,
+ * "via" the order's own channel — "kitchen": "sent", or "failed"/"not_configured" if it couldn't), any
+ * time if it never reached the kitchen.
  * Later: 409 "too_late", nothing sent. A cancelled order is never sent to the kitchen afterwards.
  */
 export async function DELETE(request: NextRequest) {

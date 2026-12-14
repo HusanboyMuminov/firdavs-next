@@ -158,8 +158,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null); // the order being cancelled
-  // "Order #n was cancelled" (or why not); `sms`: the kitchen's cancellation SMS, for the guest to send with a tap
-  const [cancelNote, setCancelNote] = useState<{ text: string; ok: boolean; sms?: string } | null>(null);
+  const [cancelNote, setCancelNote] = useState<{ text: string; ok: boolean } | null>(null); // "Order #n was cancelled" (or why not)
   const [now, setNow] = useState(0); // the server's time, ticking while an order can still be cancelled
   const [phone, setPhone] = useState(""); // optional, remembered on this device for 2 hours
   const [history, setHistory] = useState<HistoryEntry[]>([]); // this device's orders, last 2 days
@@ -179,7 +178,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (open && phase !== "done") {
       setPhase("cart");
       setError(null);
-      setCancelNote((n) => (n?.sms ? n : null)); // a cancellation SMS not sent yet stays on offer
+      setCancelNote(null);
       setChannel(null);
     }
   }
@@ -426,9 +425,9 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   };
 
   // "Cancel order" (SMS and Telegram orders alike): the server decides — within 3 minutes of the order
-  // once the kitchen has it, then the server tells the kitchen (Telegram chat or SMS) or, without a server
-  // SMS, the guest sends the SMS with a tap on "Send by SMS" (browsers block an SMS app the page opens by
-  // itself after a request). Later it's refused. The dishes stay in the cart unless it was already cleared.
+  // once the kitchen has it, then the server tells the kitchen on the order's channel (SMS or Telegram) — no
+  // SMS app, no browser prompt; if it couldn't, the guest is asked to call. Later it's refused. The dishes
+  // stay in the cart unless it was already cleared.
   const cancelOrder = async (target: { requestId: string; number: number }) => {
     if (sending.current) return;
     const onResult = requestId.current === target.requestId && result !== null;
@@ -453,11 +452,11 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         fail(t.cart.cancelFailed);
         return;
       }
-      let note: { text: string; ok: boolean; sms?: string } = { text: t.cart.cancelled(target.number), ok: true };
+      let note = { text: t.cart.cancelled(target.number), ok: true };
       if (data.changed && data.text) {
         if (data.kitchen === "sent") {
           note.text = data.via === "telegram" ? t.cart.cancelledTelegram(target.number) : t.cart.cancelledKitchen(target.number);
-        } else note = { text: t.cart.cancelledSms(target.number), ok: true, sms: data.text };
+        } else note = { text: t.cart.cancelledNotSent(target.number, restaurant.phoneDisplay), ok: false }; // couldn't be sent: call
       }
       setCancelNote(note);
       setHistory((h) => {
@@ -534,21 +533,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         </header>
 
         {phase === "cart" && cancelNote !== null && (
-          <>
-            <p className={styles.notice} role={cancelNote.ok ? "status" : "alert"} data-tone={cancelNote.ok ? undefined : "warn"}>
-              {cancelNote.ok ? <CheckIcon size={17} /> : <MessageIcon size={17} />}
-              {cancelNote.text}
-            </p>
-            {cancelNote.sms && (
-              // The guest's own tap opens the SMS app (no browser prompt or block), with the kitchen's text.
-              <div className={styles.noticeAction}>
-                <a href={smsLink(cancelNote.sms)} className={styles.primary}>
-                  <MessageIcon size={19} />
-                  {t.cart.sendSms}
-                </a>
-              </div>
-            )}
-          </>
+          <p className={styles.notice} role={cancelNote.ok ? "status" : "alert"} data-tone={cancelNote.ok ? undefined : "warn"}>
+            {cancelNote.ok ? <CheckIcon size={17} /> : <MessageIcon size={17} />}
+            {cancelNote.text}
+          </p>
         )}
 
         {phase === "done" && result ? (
