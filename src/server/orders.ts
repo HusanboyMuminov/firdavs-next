@@ -1,7 +1,7 @@
 import "server-only";
 import { restaurant } from "@/data/restaurant";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
-import { CANCEL_WINDOW_MS, cancelState } from "@/lib/order-cancel";
+import { CANCEL_WINDOW_MS, cancelMessage, cancelState } from "@/lib/order-cancel";
 import { orderTypeOf } from "@/lib/order-type";
 import { getDb, kstDay } from "./db";
 import { liveDish } from "./menu-admin";
@@ -254,9 +254,9 @@ function acceptSafely(id: number) {
 }
 
 /** The message that tells the kitchen an order is cancelled (fixed text for the staff). */
-export const cancelText = (order: Order) => `BUYURTMA BEKOR QILINMOQDA! Order ID: #${order.number}. Stol: ${order.table}. Mijoz buyurtmani bekor qilmoqchi.`;
+export const cancelText = (order: Order) => cancelMessage(order.number, order.table);
 
-/** Whether the server told the kitchen ("sent"), or couldn't ("failed", or "not_configured": no SMS provider / Telegram bot). */
+/** Whether the Telegram bot told the kitchen ("sent"), or couldn't ("failed"/"not_configured"). null: SMS order (the guest's SMS app). */
 export type KitchenNotice = "sent" | "failed" | "not_configured";
 
 export type CancelResult =
@@ -267,8 +267,8 @@ export type CancelResult =
 
 /**
  * The one cancellation service for SMS and Telegram orders (only the guest's browser knows the request id).
- * An order the kitchen has can be cancelled within 3 minutes of being placed, then the server tells the kitchen
- * once, on the order's own channel only (SMS order: the SMS provider; Telegram order: the bot — never mixed);
+ * An order the kitchen has can be cancelled within 3 minutes of being placed, then the kitchen is told once, on
+ * the order's own channel (SMS order: the guest's SMS app, opened by the same tap; Telegram order: the bot);
  * after that it's refused ("too_late") and nothing is sent. An order that never reached the kitchen (its
  * sending failed) can be cancelled any time and needs no message. One atomic update decides, so a double tap
  * or two devices can't cancel twice or send twice. The cancelled order stays on the admin list.
@@ -298,17 +298,16 @@ export async function cancelOrder(requestId: string, now = Date.now()): Promise<
   const order = toOrder({ ...row, sms_status: "cancelled" });
   if (!delivered) return { order, changed: true, kitchen: null, text: null };
   const text = cancelText(order);
-  // Sent once (no retry: a timed-out send may have arrived — never twice). If it can't be sent, the order
-  // stays cancelled and the guest is asked to call (the admins' devices are alerted either way).
-  const via = row.channel === "telegram" ? "telegram" : "sms";
-  if (via === "telegram" ? !telegramReady() : !smsProvider()) return { order, changed: true, kitchen: "not_configured", text, via };
+  // SMS order: the guest's own SMS app sends `text` (the cancel tap opened it) — nothing is sent from here.
+  if (row.channel !== "telegram") return { order, changed: true, kitchen: null, text, via: "sms" };
+  // Telegram order: the bot, once (no retry: a timed-out send may have arrived — never twice).
+  if (!telegramReady()) return { order, changed: true, kitchen: "not_configured", text, via: "telegram" };
   try {
-    if (via === "telegram") await sendTelegram(text);
-    else await sendSms(kitchenNumber(), text);
-    return { order, changed: true, kitchen: "sent", text, via };
+    await sendTelegram(text);
+    return { order, changed: true, kitchen: "sent", text, via: "telegram" };
   } catch (error) {
-    console.error(`[orders] cancellation ${via} message for order #${order.id} failed:`, error);
-    return { order, changed: true, kitchen: "failed", text, via };
+    console.error(`[orders] cancellation Telegram message for order #${order.id} failed:`, error);
+    return { order, changed: true, kitchen: "failed", text, via: "telegram" };
   }
 }
 

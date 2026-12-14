@@ -756,7 +756,8 @@
   transform: scale(0.98);
 }
 
-.cancel:disabled {
+.cancel:disabled,
+.cancel[aria-disabled="true"] {
   opacity: 0.6;
 }
 
@@ -841,7 +842,8 @@
   border: 1px solid #f3c6c6;
 }
 
-.historyCancel:disabled {
+.historyCancel:disabled,
+.historyCancel[aria-disabled="true"] {
   opacity: 0.6;
 }
 

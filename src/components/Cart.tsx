@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { restaurant } from "@/data/restaurant";
 import { orderTotal, useCart, type CartItem } from "@/lib/cart";
 import { formatPrice, priceLabel, unitPrice } from "@/lib/format";
 import { formatStamp } from "@/lib/intl";
 import { trackOrder } from "@/lib/notifications";
 import { orderTypeOf, tablesOf, type OrderType } from "@/lib/order-type";
-import { CANCEL_WINDOW_MS, cancelState } from "@/lib/order-cancel";
+import { CANCEL_WINDOW_MS, cancelMessage, cancelState } from "@/lib/order-cancel";
 import { readHistory, readPhone, rememberOrder, rememberPhone, serverNow, syncServerClock, writeHistory, type HistoryEntry } from "@/lib/order-history";
 import { availableOf, refreshStock, SHOW_LEFT_AT, useStock } from "@/lib/stock";
 import { useApp } from "./AppContext";
@@ -425,11 +425,14 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
   };
 
   // "Cancel order" (SMS and Telegram orders alike): the server decides — within 3 minutes of the order
-  // once the kitchen has it, then the server tells the kitchen on the order's channel (SMS or Telegram) — no
-  // SMS app, no browser prompt; if it couldn't, the guest is asked to call. Later it's refused. The dishes
-  // stay in the cart unless it was already cleared.
-  const cancelOrder = async (target: { requestId: string; number: number }) => {
-    if (sending.current) return;
+  // once the kitchen has it. SMS order: the tap itself opened the guest's SMS app with the cancellation
+  // (see CancelControl); Telegram order: the server's bot tells the kitchen. Later it's refused. The
+  // dishes stay in the cart unless it was already cleared.
+  const cancelOrder = async (target: { requestId: string; number: number }, viaSms: boolean, e?: { preventDefault(): void }) => {
+    if (sending.current) {
+      e?.preventDefault(); // one at a time: no second SMS app either
+      return;
+    }
     const onResult = requestId.current === target.requestId && result !== null;
     sending.current = true;
     setCancelling(target.requestId);
@@ -441,6 +444,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId: target.requestId }),
+        keepalive: true, // completes while the SMS app is in front
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string; changed?: boolean; kitchen?: string | null; text?: string | null; via?: string | null };
       if (response.status === 409 && data.error === "too_late") {
@@ -452,13 +456,10 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
         fail(t.cart.cancelFailed);
         return;
       }
-      let note = { text: t.cart.cancelled(target.number), ok: true };
-      if (data.changed && data.text) {
-        if (data.kitchen === "sent") {
-          note.text = data.via === "telegram" ? t.cart.cancelledTelegram(target.number) : t.cart.cancelledKitchen(target.number);
-        } else note = { text: t.cart.cancelledNotSent(target.number, restaurant.phoneDisplay), ok: false }; // couldn't be sent: call
-      }
-      setCancelNote(note);
+      let note = t.cart.cancelled(target.number);
+      if (data.changed && data.via === "telegram" && data.kitchen === "sent") note = t.cart.cancelledTelegram(target.number);
+      else if (data.changed && viaSms) note = t.cart.cancelledSms(target.number);
+      setCancelNote({ text: note, ok: true });
       setHistory((h) => {
         const next = h.map((e) => (e.requestId === target.requestId ? { ...e, status: "cancelled" } : e));
         writeHistory(next);
@@ -483,17 +484,18 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (state === "closed") return null;
     if (state === "late") return <p className={styles.cancelLate}>{t.cart.tooLate}</p>;
     const busyHere = Boolean(r.requestId) && cancelling === r.requestId;
+    const sms = r.channel !== "telegram" && state === "window" ? cancelMessage(r.order.number, r.order.table) : null;
     return (
-      <button
-        type="button"
+      <CancelControl
         className={styles.cancel}
-        onClick={() => r.requestId && void cancelOrder({ requestId: r.requestId, number: r.order.number })}
+        sms={sms}
+        onCancel={(e) => (r.requestId ? void cancelOrder({ requestId: r.requestId, number: r.order.number }, Boolean(sms), e) : e.preventDefault())}
         disabled={Boolean(cancelling) || busy}
-        aria-busy={busyHere || undefined}
+        busy={busyHere}
       >
         {busyHere ? t.cart.cancelling : t.cart.cancelOrder}
         {!busyHere && state === "window" && now > 0 && <span className={styles.cancelLeft}>{left(r.order.createdAt + CANCEL_WINDOW_MS - now)}</span>}
-      </button>
+      </CancelControl>
     );
   };
 
@@ -603,25 +605,18 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <div className={styles.footer}>
               {result.sms !== "sent" && (
                 <div className={styles.actions}>
-                  {result.channel !== "telegram" ? (
-                    <a href={smsLink(result.text)} className={styles.primary}>
-                      <MessageIcon size={19} />
-                      {t.cart.sendSms}
-                    </a>
-                  ) : (
-                    // Telegram only: try the bot again (same order — never a second message).
-                    result.sms !== "not_configured" && (
-                      <button
-                        type="button"
-                        className={styles.primary}
-                        onClick={() => void placeOrder("telegram")}
-                        disabled={busy || Boolean(cancelling)}
-                        aria-busy={busy || undefined}
-                      >
-                        <TelegramIcon size={19} />
-                        {busy ? t.cart.sending : t.cart.retryTelegram}
-                      </button>
-                    )
+                  {/* Telegram only: try the bot again (same order — never a second message). */}
+                  {result.channel === "telegram" && result.sms !== "not_configured" && (
+                    <button
+                      type="button"
+                      className={styles.primary}
+                      onClick={() => void placeOrder("telegram")}
+                      disabled={busy || Boolean(cancelling)}
+                      aria-busy={busy || undefined}
+                    >
+                      <TelegramIcon size={19} />
+                      {busy ? t.cart.sending : t.cart.retryTelegram}
+                    </button>
                   )}
                   {cancelButton(result)}
                 </div>
@@ -982,6 +977,46 @@ export function StockNote({ dishId, className, hideSoldOut }: { dishId: string; 
  * This device's orders from the last 2 days (number, time, table, total, status). An order placed in the
  * last 3 minutes (server time) can be cancelled here too — also after the page was reloaded.
  */
+/**
+ * "Cancel order". For an SMS order the kitchen has, it is the sms: link itself (to the restaurant's
+ * phone, with the cancellation filled in): the guest's own tap opens their SMS app — no browser prompt
+ * or block, as a page opening it by itself would get — and the same tap cancels the order on the server.
+ */
+function CancelControl({
+  sms,
+  className,
+  disabled,
+  busy,
+  onCancel,
+  children,
+}: {
+  sms: string | null;
+  className: string;
+  disabled: boolean;
+  busy: boolean;
+  onCancel: (e: { preventDefault(): void }) => void;
+  children: ReactNode;
+}) {
+  if (!sms)
+    return (
+      <button type="button" className={className} onClick={onCancel} disabled={disabled} aria-busy={busy || undefined}>
+        {children}
+      </button>
+    );
+  return (
+    <a
+      href={smsLink(sms)}
+      role="button"
+      className={className}
+      aria-disabled={disabled || undefined}
+      aria-busy={busy || undefined}
+      onClick={(e) => (disabled ? e.preventDefault() : onCancel(e))}
+    >
+      {children}
+    </a>
+  );
+}
+
 function RecentOrders({
   entries,
   now,
@@ -991,7 +1026,7 @@ function RecentOrders({
   entries: HistoryEntry[];
   now: number;
   cancelling: string | null;
-  onCancel: (target: { requestId: string; number: number }) => void;
+  onCancel: (target: { requestId: string; number: number }, viaSms: boolean, e?: { preventDefault(): void }) => void;
 }) {
   const { t, lang } = useApp();
   if (entries.length === 0) return null;
@@ -1031,16 +1066,16 @@ function RecentOrders({
               </span>
             )}
             {now > 0 && cancelState(e, now) === "window" && (
-              <button
-                type="button"
+              <CancelControl
                 className={styles.historyCancel}
-                onClick={() => onCancel({ requestId: e.requestId, number: e.number })}
+                sms={e.channel !== "telegram" ? cancelMessage(e.number, e.table) : null}
+                onCancel={(ev) => onCancel({ requestId: e.requestId, number: e.number }, e.channel !== "telegram", ev)}
                 disabled={cancelling !== null}
-                aria-busy={cancelling === e.requestId || undefined}
+                busy={cancelling === e.requestId}
               >
                 {cancelling === e.requestId ? t.cart.cancelling : t.cart.cancelOrder}
                 {cancelling !== e.requestId && <span className={styles.cancelLeft}>{left(e.createdAt + CANCEL_WINDOW_MS - now)}</span>}
-              </button>
+              </CancelControl>
             )}
           </li>
         ))}

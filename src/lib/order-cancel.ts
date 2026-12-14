@@ -6,6 +6,10 @@
  */
 export const CANCEL_WINDOW_MS = 3 * 60_000;
 
+/** The kitchen's cancellation message (SMS from the guest's phone, or the Telegram bot). */
+export const cancelMessage = (number: number, table: string) =>
+  `BUYURTMA BEKOR QILINMOQDA! Order ID: #${number}. Stol: ${table}. Mijoz buyurtmani bekor qilmoqchi.`;
+
 type OrderState = { channel?: string; status: string; createdAt: number };
 
 /** The kitchen has it: delivered by the server, or an SMS order sent from the guest's own SMS app. */
