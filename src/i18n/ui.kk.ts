@@ -109,7 +109,7 @@ export const kk: UI = {
     outOfStock: (items: string) => `Жеткіліксіз: ${items}. Тапсырысты өзгертіңіз.`,
     channelTitle: "Тапсырысты қалай жібереміз?",
     viaSms: "SMS",
-    viaTelegram: "Telegram Bot",
+    viaTelegram: "Тапсырыс беру",
     sendSms: "SMS арқылы жіберу",
     cancelOrder: "Тапсырыстан бас тарту",
     cancelling: "Бас тартылуда…",

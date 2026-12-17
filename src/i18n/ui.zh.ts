@@ -107,7 +107,7 @@ export const zh: UI = {
     outOfStock: (items: string) => `库存不足：${items}。请修改您的订单。`,
     channelTitle: "发送订单方式",
     viaSms: "短信",
-    viaTelegram: "Telegram 机器人",
+    viaTelegram: "下单",
     sendSms: "通过短信发送",
     cancelOrder: "取消订单",
     cancelling: "正在取消…",

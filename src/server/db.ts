@@ -166,6 +166,7 @@ CREATE TABLE IF NOT EXISTS menu_items (
   category    TEXT,
   name        TEXT,              -- JSON { uz, ko, ru, en }
   description TEXT,              -- JSON
+  ingredients TEXT,              -- JSON (8 languages); NULL = the menu.ts text
   price       INTEGER,
   price_set   INTEGER NOT NULL DEFAULT 0,  -- 1 = price edited (it may be NULL: priced by staff)
   photo       TEXT,              -- uploaded photo file (MEDIA_DIR)
@@ -220,6 +221,11 @@ function migrate(db: Database.Database) {
   // When an admin (or the kitchen's signed-in device) accepted the order; set once.
   if (!columns.some((c) => c.name === "accepted_at")) {
     db.exec("ALTER TABLE orders ADD COLUMN accepted_at INTEGER");
+  }
+  // Ingredients an admin entered for a dish (added later; existing rows keep NULL = built-in text).
+  const menuColumns = db.prepare("PRAGMA table_info(menu_items)").all() as { name: string }[];
+  if (!menuColumns.some((c) => c.name === "ingredients")) {
+    db.exec("ALTER TABLE menu_items ADD COLUMN ingredients TEXT");
   }
   // Older orders get their daily number once (oldest first); numbers are never reassigned.
   const missing = db.prepare("SELECT id, created_at FROM orders WHERE day IS NULL ORDER BY id").all() as {

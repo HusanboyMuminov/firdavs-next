@@ -51,16 +51,19 @@ export type Dish = {
   keywords?: string[];
 };
 
-/** Order here = order of the tabs and sections. `cover` is the Home tile photo. */
-export const categories: { id: CategoryId; label: Localized; cover?: Photo }[] = [
-  { id: "soups", label: { uz: "Shoʻrvalar", ko: "수프", ru: "Супы", en: "Soup", kk: "Сорпалар", tg: "Шӯрбоҳо", ky: "Шорполор", zh: "汤类" }, cover: photos.shorva },
-  { id: "mains", label: { uz: "Asosiy taomlar", ko: "메인 요리", ru: "Основные блюда", en: "Main dishes", kk: "Негізгі тағамдар", tg: "Таомҳои асосӣ", ky: "Негизги тамактар", zh: "主菜" }, cover: photos.manti },
-  { id: "plov", label: { uz: "Palov", ko: "플롭", ru: "Плов", en: "Plov", kk: "Палау", tg: "Палав", ky: "Палоо", zh: "抓饭" }, cover: photos.toyOshi },
-  { id: "salads", label: { uz: "Salatlar", ko: "샐러드", ru: "Салаты", en: "Salads", kk: "Салаттар", tg: "Салатҳо", ky: "Салаттар", zh: "沙拉" }, cover: photos.achchiqChuchuk },
-  { id: "bread", label: { uz: "Non va pishiriqlar", ko: "빵 · 페이스트리", ru: "Хлеб и выпечка", en: "Bread", kk: "Нан және тоқаштар", tg: "Нон ва пишириқҳо", ky: "Нан жана токочтор", zh: "馕与面点" }, cover: photos.tandirNon },
-  { id: "desserts", label: { uz: "Shirinliklar", ko: "디저트", ru: "Десерты", en: "Desserts", kk: "Тәттілер", tg: "Шириниҳо", ky: "Таттуулар", zh: "甜点" }, cover: photos.napoleon },
-  { id: "drinks", label: { uz: "Ichimliklar", ko: "음료", ru: "Напитки", en: "Drinks", kk: "Сусындар", tg: "Нӯшокиҳо", ky: "Суусундуктар", zh: "饮品" }, cover: photos.anorFresh },
-  { id: "extras", label: { uz: "Qoʻshimchalar", ko: "추가 메뉴", ru: "Дополнительно", en: "Extras", kk: "Қосымшалар", tg: "Иловаҳо", ky: "Кошумчалар", zh: "小食" }, cover: photos.kartoshkaFri },
+/**
+ * Order here = order of the tabs and sections. `cover` is the dish whose photo is the
+ * Home tile — the same (live) image as on the Menu page, never a separate copy.
+ */
+export const categories: { id: CategoryId; label: Localized; cover?: string }[] = [
+  { id: "soups", label: { uz: "Shoʻrvalar", ko: "수프", ru: "Супы", en: "Soup", kk: "Сорпалар", tg: "Шӯрбоҳо", ky: "Шорполор", zh: "汤类" }, cover: "shorva" },
+  { id: "mains", label: { uz: "Asosiy taomlar", ko: "메인 요리", ru: "Основные блюда", en: "Main dishes", kk: "Негізгі тағамдар", tg: "Таомҳои асосӣ", ky: "Негизги тамактар", zh: "主菜" }, cover: "manti" },
+  { id: "plov", label: { uz: "Palov", ko: "플롭", ru: "Плов", en: "Plov", kk: "Палау", tg: "Палав", ky: "Палоо", zh: "抓饭" }, cover: "toy-oshi" },
+  { id: "salads", label: { uz: "Salatlar", ko: "샐러드", ru: "Салаты", en: "Salads", kk: "Салаттар", tg: "Салатҳо", ky: "Салаттар", zh: "沙拉" }, cover: "achchiq-chuchuk" },
+  { id: "bread", label: { uz: "Non va pishiriqlar", ko: "빵 · 페이스트리", ru: "Хлеб и выпечка", en: "Bread", kk: "Нан және тоқаштар", tg: "Нон ва пишириқҳо", ky: "Нан жана токочтор", zh: "馕与面点" }, cover: "tandir-non" },
+  { id: "desserts", label: { uz: "Shirinliklar", ko: "디저트", ru: "Десерты", en: "Desserts", kk: "Тәттілер", tg: "Шириниҳо", ky: "Таттуулар", zh: "甜点" }, cover: "napoleon" },
+  { id: "drinks", label: { uz: "Ichimliklar", ko: "음료", ru: "Напитки", en: "Drinks", kk: "Сусындар", tg: "Нӯшокиҳо", ky: "Суусундуктар", zh: "饮品" }, cover: "anor-fresh" },
+  { id: "extras", label: { uz: "Qoʻshimchalar", ko: "추가 메뉴", ru: "Дополнительно", en: "Extras", kk: "Қосымшалар", tg: "Иловаҳо", ky: "Кошумчалар", zh: "小食" }, cover: "kartoshka-fri" },
 ];
 
 const PLOV_WORDS = ["plov", "pilaf", "pilau", "palov", "osh", "필라프"];
@@ -727,28 +730,28 @@ export const dishes: Dish[] = [
     category: "mains",
     name: { uz: "Assorti shashlik", ko: "모둠 샤슬릭", ru: "Шашлык ассорти", en: "Assorted Shashlik", kk: "Ассорти шашлык", tg: "Шашлики ассорти", ky: "Ассорти шашлык", zh: "什锦烤肉串" },
     ingredients: {
-      uz: "Qiyma shashlik, kuskavoy shashlik, tovuq qanoti shashlik, pomidor va bolgar qalampiri shashligi — 4 six",
-      ko: "다진 고기 샤슬릭, 양고기 덩어리 샤슬릭, 닭날개 샤슬릭, 토마토·파프리카 꼬치 — 4꼬치",
-      ru: "Шашлык из фарша, кусковой шашлык, шашлык из куриных крылышек, шашлык из помидоров и болгарского перца — 4 шампура",
-      en: "Minced meat, lamb chunk, chicken wing, and tomato & bell pepper skewers — 4 skewers",
-      kk: "Қиыма шашлык, кесек ет шашлығы, тауық қанаты шашлығы, қызанақ пен болгар бұрышы шашлығы — 4 шампур",
-      tg: "Шашлики қиймагӣ, шашлики порчагӣ, шашлики боли мурғ, шашлики помидор ва қаламфури булғорӣ — 4 сих",
-      ky: "Кыйма шашлык, кесек эт шашлыгы, тоок канаты шашлыгы, помидор жана болгар калемпиринин шашлыгы — 4 шиш",
-      zh: "肉末烤串、羊肉块烤串、鸡翅烤串、番茄甜椒烤串 — 共 4 串",
+      uz: "4 six: 1 qiyma shashlik, 1 kuskavoy shashlik, 1 tovuq qanoti shashlik, 1 sabzavot sixi (1 bodring, 1 pomidor, 1 bolgar qalampiri)",
+      ko: "꼬치 4개: 다진 고기 샤슬릭 1, 양고기 덩어리 샤슬릭 1, 닭날개 샤슬릭 1, 채소 꼬치 1 (오이 1, 토마토 1, 파프리카 1)",
+      ru: "4 шампура: 1 шашлык из фарша, 1 кусковой шашлык, 1 шашлык из куриных крылышек, 1 овощной шампур (1 огурец, 1 помидор, 1 болгарский перец)",
+      en: "4 skewers: 1 minced meat shashlik, 1 lamb chunk shashlik, 1 chicken wing shashlik, 1 vegetable skewer (1 cucumber, 1 tomato, 1 bell pepper)",
+      kk: "4 шампур: 1 қиыма шашлык, 1 кесек ет шашлығы, 1 тауық қанаты шашлығы, 1 көкөніс шампуры (1 қияр, 1 қызанақ, 1 болгар бұрышы)",
+      tg: "4 сих: 1 шашлики қиймагӣ, 1 шашлики порчагӣ, 1 шашлики боли мурғ, 1 сихи сабзавот (1 бодиринг, 1 помидор, 1 қаламфури булғорӣ)",
+      ky: "4 шиш: 1 кыйма шашлык, 1 кесек эт шашлыгы, 1 тоок канаты шашлыгы, 1 жашылча шиши (1 бадыраң, 1 помидор, 1 болгар калемпири)",
+      zh: "共 4 串：肉末烤串 1 串、羊肉块烤串 1 串、鸡翅烤串 1 串、蔬菜串 1 串（黄瓜、番茄、甜椒各 1 块）",
     },
     description: {
-      uz: "Toʻrt sixli assorti: bittadan qiyma, kuskavoy va tovuq qanoti shashlik hamda pomidor va bolgar qalampiridan bitta sabzavot shashlik.",
-      ko: "꼬치 4개 모둠: 다진 고기·양고기 덩어리·닭날개 샤슬릭 각 1개와 토마토·파프리카 꼬치 1개입니다.",
-      ru: "Ассорти из четырёх шампуров: по одному шашлыку из фарша, кусковому и из куриных крылышек, плюс шампур с помидорами и болгарским перцем.",
-      en: "Four skewers: one each of minced meat, lamb chunk and chicken wing shashlik, plus one tomato and bell pepper skewer.",
-      kk: "Төрт шампурлы ассорти: бір-бірден қиыма, кесек ет және тауық қанаты шашлығы, сондай-ақ бір қызанақ пен болгар бұрышы шашлығы.",
-      tg: "Ассортӣ аз чор сих: якто-якто шашлики қиймагӣ, порчагӣ ва боли мурғ, инчунин як сихи помидор ва қаламфури булғорӣ.",
-      ky: "Төрт шиштүү ассорти: бирден кыйма, кесек эт жана тоок канаты шашлыгы, ошондой эле бир помидор менен болгар калемпиринин шишы.",
-      zh: "四串拼盘：肉末烤串、羊肉块烤串、鸡翅烤串各一串，外加一串番茄甜椒烤串。",
+      uz: "Toʻrt sixli assorti: bittadan qiyma, kuskavoy va tovuq qanoti shashlik hamda bitta sabzavot sixi — unda 1 bodring, 1 pomidor va 1 bolgar qalampiri.",
+      ko: "꼬치 4개 모둠: 다진 고기·양고기 덩어리·닭날개 샤슬릭 각 1개와 채소 꼬치 1개(오이 1, 토마토 1, 파프리카 1)입니다.",
+      ru: "Ассорти из четырёх шампуров: по одному шашлыку из фарша, кусковому и из куриных крылышек, плюс один овощной шампур — 1 огурец, 1 помидор и 1 болгарский перец.",
+      en: "Four skewers: one each of minced meat, lamb chunk and chicken wing shashlik, plus one vegetable skewer with 1 cucumber, 1 tomato and 1 bell pepper.",
+      kk: "Төрт шампурлы ассорти: бір-бірден қиыма, кесек ет және тауық қанаты шашлығы, сондай-ақ бір көкөніс шампуры — 1 қияр, 1 қызанақ және 1 болгар бұрышы.",
+      tg: "Ассортӣ аз чор сих: якто-якто шашлики қиймагӣ, порчагӣ ва боли мурғ, инчунин як сихи сабзавот — 1 бодиринг, 1 помидор ва 1 қаламфури булғорӣ.",
+      ky: "Төрт шиштүү ассорти: бирден кыйма, кесек эт жана тоок канаты шашлыгы, ошондой эле бир жашылча шиши — 1 бадыраң, 1 помидор жана 1 болгар калемпири.",
+      zh: "四串拼盘：肉末烤串、羊肉块烤串、鸡翅烤串各一串，外加一串蔬菜串（黄瓜、番茄、甜椒各一块）。",
     },
     price: 19000,
     photo: photos.assortiKabob,
-    keywords: [...KEBAB_WORDS, "mixed", "assorted", "assorti", "platter", "wing", "tomato", "pepper", "모둠", "什锦"],
+    keywords: [...KEBAB_WORDS, "mixed", "assorted", "assorti", "platter", "wing", "tomato", "pepper", "cucumber", "vegetable", "모둠", "什锦"],
   },
 
   // ─── Plov ────────────────────────────────────────────────────────────

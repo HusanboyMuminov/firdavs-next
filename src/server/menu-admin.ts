@@ -21,6 +21,7 @@ type Row = {
   category: string | null;
   name: string | null;
   description: string | null;
+  ingredients: string | null;
   price: number | null;
   price_set: number;
   photo: string | null;
@@ -37,6 +38,7 @@ const toEdit = (r: Row): MenuEdit => ({
   ...(r.category && isCategory(r.category) ? { category: r.category } : {}),
   ...(r.name ? { name: JSON.parse(r.name) as Localized } : {}),
   ...(r.description ? { description: JSON.parse(r.description) as Localized } : {}),
+  ...(r.ingredients ? { ingredients: JSON.parse(r.ingredients) as Localized } : {}),
   ...(r.price_set ? { price: r.price } : {}),
   ...(r.photo ? { photo: { file: r.photo, width: r.photo_w ?? 1200, height: r.photo_h ?? 900 } } : {}),
   active: r.active === 1,
@@ -68,6 +70,7 @@ export type MenuInput = {
   category: CategoryId;
   name: Localized;
   description: Localized;
+  ingredients: Localized;
   price: number | null;
   /** undefined = keep, null = remove the uploaded photo, object = a new upload. */
   photo?: { file: string; width: number; height: number } | null;
@@ -95,8 +98,9 @@ export function parseMenuInput(body: Record<string, unknown> | null): MenuInput 
   if (!uz || uz.length > 80) return null;
   const name = text(body.name, 80, uz);
   const description = text(body.description ?? {}, 600, "");
+  const ingredients = text(body.ingredients ?? {}, 300, "");
   const { id, category, price, photo, active } = body;
-  if (!name || !description || !isCategory(category) || typeof active !== "boolean") return null;
+  if (!name || !description || !ingredients || !isCategory(category) || typeof active !== "boolean") return null;
   if (id !== undefined && (typeof id !== "string" || id.length > 64)) return null;
   if (!(price === null || (typeof price === "number" && Number.isInteger(price) && price >= 0 && price <= 10_000_000))) return null;
   if (photo !== undefined && photo !== null) {
@@ -108,6 +112,7 @@ export function parseMenuInput(body: Record<string, unknown> | null): MenuInput 
     category,
     name,
     description,
+    ingredients,
     price,
     photo: photo as MenuInput["photo"],
     active,
@@ -157,15 +162,16 @@ function writeMenuItem(input: MenuInput, base: Dish | undefined, existing: Row |
   const category = base && input.category === base.category ? null : input.category;
   const name = base && same(input.name, base.name) ? null : JSON.stringify(input.name);
   const description = base && same(input.description, base.description) ? null : JSON.stringify(input.description);
+  const ingredients = base ? (same(input.ingredients, base.ingredients) ? null : JSON.stringify(input.ingredients)) : Object.values(input.ingredients).some(Boolean) ? JSON.stringify(input.ingredients) : null;
   const priceSet = !base || input.price !== base.price ? 1 : 0;
-  if (base && !category && !name && !description && !priceSet && !photo && input.active) {
+  if (base && !category && !name && !description && !ingredients && !priceSet && !photo && input.active) {
     db.prepare("DELETE FROM menu_items WHERE id = ?").run(id); // identical to menu.ts again
     return { id, custom: false, active: true, deleted: false, updatedAt: Date.now() };
   }
   db.prepare(
-    `INSERT INTO menu_items (id, custom, category, name, description, price, price_set, photo, photo_w, photo_h, active, deleted, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-     ON CONFLICT(id) DO UPDATE SET category = excluded.category, name = excluded.name, description = excluded.description,
+    `INSERT INTO menu_items (id, custom, category, name, description, ingredients, price, price_set, photo, photo_w, photo_h, active, deleted, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+     ON CONFLICT(id) DO UPDATE SET category = excluded.category, name = excluded.name, description = excluded.description, ingredients = excluded.ingredients,
        price = excluded.price, price_set = excluded.price_set, photo = excluded.photo, photo_w = excluded.photo_w,
        photo_h = excluded.photo_h, active = excluded.active, deleted = 0, updated_at = excluded.updated_at`,
   ).run(
@@ -174,6 +180,7 @@ function writeMenuItem(input: MenuInput, base: Dish | undefined, existing: Row |
     category,
     name,
     description,
+    ingredients,
     priceSet ? input.price : null,
     priceSet,
     photo?.file ?? null,

@@ -1012,6 +1012,7 @@ type DishForm = {
   category: CategoryId;
   name: Localized;
   description: Localized;
+  ingredients: Localized;
   price: string;
   /** undefined = keep, null = remove the uploaded photo, object = new upload. */
   photo?: { file: string; width: number; height: number } | null;
@@ -1073,11 +1074,12 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
             category: dish.category,
             name: { ...dish.name },
             description: { ...dish.description },
+            ingredients: { ...dish.ingredients },
             price: dish.price === null ? "" : String(dish.price),
             preview: dish.photo?.src.src ?? null,
             active,
           }
-        : { category: "mains", name: blank(), description: blank(), price: "", preview: null, active: true },
+        : { category: "mains", name: blank(), description: blank(), ingredients: blank(), price: "", preview: null, active: true },
     );
   };
 
@@ -1125,6 +1127,7 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
         category: form.category,
         name: form.name,
         description: form.description,
+        ingredients: form.ingredients,
         price: digits ? Number(digits) : null,
         ...(form.photo !== undefined ? { photo: form.photo } : {}),
         active: form.active,
@@ -1139,7 +1142,7 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
     }
   };
 
-  const setText = (field: "name" | "description", l: Locale, value: string) => setForm((f) => f && { ...f, [field]: { ...f[field], [l]: value } });
+  const setText = (field: "name" | "description" | "ingredients", l: Locale, value: string) => setForm((f) => f && { ...f, [field]: { ...f[field], [l]: value } });
   const categoryLabel = (id: CategoryId) => categories.find((c) => c.id === id)?.label[lang] ?? id;
 
   return (
@@ -1167,6 +1170,15 @@ function MenuCard({ t, lang, live }: { t: UI; lang: Locale; live: boolean }) {
               <label key={l} className={styles.menuField}>
                 <span>{localeNames[l]}</span>
                 <textarea value={form.description[l]} maxLength={600} rows={2} lang={l} onChange={(e) => setText("description", l, e.target.value)} />
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className={styles.menuFields}>
+            <legend>{t.ingredients}</legend>
+            {locales.map((l) => (
+              <label key={l} className={styles.menuField}>
+                <span>{localeNames[l]}</span>
+                <textarea value={form.ingredients[l]} maxLength={300} rows={2} lang={l} onChange={(e) => setText("ingredients", l, e.target.value)} />
               </label>
             ))}
           </fieldset>

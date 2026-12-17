@@ -109,7 +109,7 @@ export const ky: UI = {
     outOfStock: (items: string) => `Жетишсиз: ${items}. Буйрутманы өзгөртүңүз.`,
     channelTitle: "Буйрутманы кантип жөнөтөбүз?",
     viaSms: "SMS",
-    viaTelegram: "Telegram Bot",
+    viaTelegram: "Буйрутма берүү",
     sendSms: "SMS аркылуу жөнөтүү",
     cancelOrder: "Буйрутманы жокко чыгаруу",
     cancelling: "Жокко чыгарылууда…",

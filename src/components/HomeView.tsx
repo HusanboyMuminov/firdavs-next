@@ -9,7 +9,7 @@ import qrTelegram from "@/assets/qr/telegram-firdavs-restaurant1.png";
 import qrTelegramChannel from "@/assets/qr/telegram-firdavsrestourant.png";
 import qrTikTok from "@/assets/qr/tiktok-firdavs-jeonju.png";
 import qrWhatsApp from "@/assets/qr/whatsapp.png";
-import { categories, dishes, dishesByCategory, type Dish } from "@/data/menu";
+import { categories, dishById, dishes, dishesByCategory, type Dish } from "@/data/menu";
 import { contactUrls, mapUrls, restaurant } from "@/data/restaurant";
 import { priceLabel } from "@/lib/format";
 import { isPlainClick, useApp } from "./AppContext";
@@ -71,7 +71,7 @@ export function HomeView() {
                   }}
                 >
                   <DishImage
-                    photo={c.cover}
+                    photo={(dishById.get(c.cover ?? "") ?? dishesByCategory.get(c.id)?.find((d) => d.photo))?.photo}
                     alt=""
                     sizes={wide ? "(max-width: 520px) 92vw, 480px" : "(max-width: 520px) 46vw, 240px"}
                     eager={i < 4}

@@ -15,6 +15,7 @@ export type MenuEdit = {
   category?: CategoryId;
   name?: Localized;
   description?: Localized;
+  ingredients?: Localized;
   /** Present when the price was edited (null = not shown, priced by staff). */
   price?: number | null;
   /** An uploaded photo: a Cloudinary URL, or a file in the media folder. */
@@ -49,13 +50,14 @@ export function mergeDish(base: Dish | undefined, edit: MenuEdit | undefined): D
         id: edit.id,
         category: edit.category ?? "extras",
         name: edit.name ?? EMPTY_TEXT,
-        ingredients: EMPTY_TEXT,
+        ingredients: edit.ingredients ?? EMPTY_TEXT,
         description: edit.description ?? EMPTY_TEXT,
         price: edit.price ?? null,
       };
   if (edit.category) dish.category = edit.category;
   if (edit.name) dish.name = complete(edit.name, base?.name);
   if (edit.description) dish.description = complete(edit.description, base?.description);
+  if (edit.ingredients) dish.ingredients = complete(edit.ingredients, base?.ingredients);
   if (edit.price !== undefined) {
     dish.price = edit.price;
     delete dish.priceTo; // an edited price is one price

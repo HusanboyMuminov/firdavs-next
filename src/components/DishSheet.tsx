@@ -199,8 +199,12 @@ function SheetContent({
 
         <p className={styles.description}>{dish.description[lang]}</p>
 
-        <h3 className={styles.subhead}>{t.ingredients}</h3>
-        <p className={styles.ingredients}>{dish.ingredients[lang]}</p>
+        {dish.ingredients[lang] && (
+          <>
+            <h3 className={styles.subhead}>{t.ingredients}</h3>
+            <p className={styles.ingredients}>{dish.ingredients[lang]}</p>
+          </>
+        )}
       </div>
 
       <div className={styles.actions}>

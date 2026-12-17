@@ -109,7 +109,7 @@ export const tg: UI = {
     outOfStock: (items: string) => `Кофӣ нест: ${items}. Лутфан фармоишро тағйир диҳед.`,
     channelTitle: "Фармоишро чӣ тавр фиристем?",
     viaSms: "SMS",
-    viaTelegram: "Telegram Bot",
+    viaTelegram: "Фармоиш додан",
     sendSms: "Фиристодан бо SMS",
     cancelOrder: "Бекор кардани фармоиш",
     cancelling: "Бекор карда мешавад…",

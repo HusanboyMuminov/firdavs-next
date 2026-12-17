@@ -125,7 +125,7 @@ export function DishCard({ dish, eager = false }: { dish: Dish; eager?: boolean 
         <p className={`${styles.alt} ${styles.alt3}`} lang={third}>
           {dish.name[third]}
         </p>
-        <p className={styles.ingredients}>{dish.ingredients[lang]}</p>
+        {dish.ingredients[lang] && <p className={styles.ingredients}>{dish.ingredients[lang]}</p>}
         {hasMeta && (
           <div className={styles.meta}>
             {dish.price !== null && <span className={styles.price}>{priceLabel(dish)}</span>}

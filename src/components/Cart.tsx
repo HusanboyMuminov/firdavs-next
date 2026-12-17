@@ -843,7 +843,7 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
                     disabled={busy || !orderType || !tableNo}
                     aria-busy={(busy && channel === c) || undefined}
                   >
-                    {c === "sms" ? <MessageIcon size={19} /> : <TelegramIcon size={19} />}
+                    {c === "sms" ? <MessageIcon size={19} /> : <BagIcon size={19} />}
                     {busy && channel === c ? t.cart.sending : c === "sms" ? t.cart.viaSms : t.cart.viaTelegram}
                   </button>
                 ))}
