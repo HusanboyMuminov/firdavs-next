@@ -3,7 +3,7 @@ import { StarMark } from "@/components/Ornament";
 import { restaurant } from "@/data/restaurant";
 import { ui } from "@/i18n/ui";
 
-/** Shown for unknown paths. In all seven languages, since the language may be unknown here. */
+/** Shown for unknown paths. In all eight languages, since the language may be unknown here. */
 export default function NotFound() {
   return (
     <main className="nf-page">
@@ -15,6 +15,7 @@ export default function NotFound() {
       <p lang="kk">{ui.kk.notFoundTitle}</p>
       <p lang="tg">{ui.tg.notFoundTitle}</p>
       <p lang="ky">{ui.ky.notFoundTitle}</p>
+      <p lang="zh">{ui.zh.notFoundTitle}</p>
       <Link href="/" className="nf-cta">
         {restaurant.name} →
       </Link>

@@ -76,7 +76,7 @@ export const tg: UI = {
     savedHint: (phone: string) =>
       `SMS ба ошхона худкор фиристода нашуд. Фармоишро бо SMS ба рақами ${phone} фиристед ё ин экранро ба пешхизмат нишон диҳед.`,
     savedHintTelegram: "Фармоишро тавассути боти Telegram фиристодан нашуд. Боз кӯшиш кунед ё ин экранро ба пешхизмат нишон диҳед.",
-    telegramOff: "Боти Telegram ҳоло пайваст нашудааст. Ин экранро ба пешхизмат нишон диҳед ё фармоишро бекор карда, бо SMS фиристед.",
+    telegramOff: "Боти Telegram ҳоло пайваст нашудааст. Лутфан ин экранро ба пешхизмат нишон диҳед.",
     retryTelegram: "Аз нав фиристодан",
     phoneLabel: "Рақами телефони шумо (ихтиёрӣ)",
     phonePlaceholder: "010-1234-5678",
@@ -90,7 +90,7 @@ export const tg: UI = {
     historySaved: "Нигоҳ дошта шуд",
     received: "Фармоиши шумо қабул шуд!",
     historyCancelled: "Бекор шуд",
-    chooseChannel: "Тарзи фиристодани фармоишро интихоб кунед: Telegram Bot ё SMS.",
+    chooseChannel: "Барои фиристодани фармоиш тугмаи зеринро пахш кунед.",
     historyAccepted: "Қабул шуд",
     orderTypeTitle: "Навъи фармоиш",
     dineIn: "Дар ресторан",

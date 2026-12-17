@@ -173,6 +173,15 @@
   background: var(--ivory-deep);
 }
 
+/* "Portion: 1KG" — larger and bold so the size is clear at a glance */
+.portion {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--burgundy);
+  background: var(--burgundy-tint);
+}
+
 .spicy {
   color: var(--spicy);
   background: #fbe9e3;

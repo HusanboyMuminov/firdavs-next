@@ -1019,7 +1019,7 @@ type DishForm = {
   active: boolean;
 };
 
-const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" });
+const blank = (): Localized => ({ uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "", zh: "" });
 const isUploaded = isUploadedMedia;
 
 /**

@@ -2,8 +2,8 @@ import type { Localized } from "@/i18n/config";
 import { photos, type Photo } from "./photos";
 
 /**
- * The menu — edit freely. Every text field is required in all seven languages
- * (uz / ko / ru / en / kk / tg / ky); TypeScript reports any missing translation.
+ * The menu — edit freely. Every text field is required in all eight languages
+ * (uz / ko / ru / en / kk / tg / ky / zh); TypeScript reports any missing translation.
  *
  * Prices: set `price` in Korean won (VAT included), e.g. `price: 15000`.
  *   While a dish has `price: null`, no price is shown for it.
@@ -53,14 +53,14 @@ export type Dish = {
 
 /** Order here = order of the tabs and sections. `cover` is the Home tile photo. */
 export const categories: { id: CategoryId; label: Localized; cover?: Photo }[] = [
-  { id: "soups", label: { uz: "Shoʻrvalar", ko: "수프", ru: "Супы", en: "Soup", kk: "Сорпалар", tg: "Шӯрбоҳо", ky: "Шорполор" }, cover: photos.shorva },
-  { id: "mains", label: { uz: "Asosiy taomlar", ko: "메인 요리", ru: "Основные блюда", en: "Main dishes", kk: "Негізгі тағамдар", tg: "Таомҳои асосӣ", ky: "Негизги тамактар" }, cover: photos.manti },
-  { id: "plov", label: { uz: "Palov", ko: "플롭", ru: "Плов", en: "Plov", kk: "Палау", tg: "Палав", ky: "Палоо" }, cover: photos.toyOshi },
-  { id: "salads", label: { uz: "Salatlar", ko: "샐러드", ru: "Салаты", en: "Salads", kk: "Салаттар", tg: "Салатҳо", ky: "Салаттар" }, cover: photos.achchiqChuchuk },
-  { id: "bread", label: { uz: "Non va pishiriqlar", ko: "빵 · 페이스트리", ru: "Хлеб и выпечка", en: "Bread", kk: "Нан және тоқаштар", tg: "Нон ва пишириқҳо", ky: "Нан жана токочтор" }, cover: photos.tandirNon },
-  { id: "desserts", label: { uz: "Shirinliklar", ko: "디저트", ru: "Десерты", en: "Desserts", kk: "Тәттілер", tg: "Шириниҳо", ky: "Таттуулар" }, cover: photos.napoleon },
-  { id: "drinks", label: { uz: "Ichimliklar", ko: "음료", ru: "Напитки", en: "Drinks", kk: "Сусындар", tg: "Нӯшокиҳо", ky: "Суусундуктар" }, cover: photos.anorFresh },
-  { id: "extras", label: { uz: "Qoʻshimchalar", ko: "추가 메뉴", ru: "Дополнительно", en: "Extras", kk: "Қосымшалар", tg: "Иловаҳо", ky: "Кошумчалар" }, cover: photos.kartoshkaFri },
+  { id: "soups", label: { uz: "Shoʻrvalar", ko: "수프", ru: "Супы", en: "Soup", kk: "Сорпалар", tg: "Шӯрбоҳо", ky: "Шорполор", zh: "汤类" }, cover: photos.shorva },
+  { id: "mains", label: { uz: "Asosiy taomlar", ko: "메인 요리", ru: "Основные блюда", en: "Main dishes", kk: "Негізгі тағамдар", tg: "Таомҳои асосӣ", ky: "Негизги тамактар", zh: "主菜" }, cover: photos.manti },
+  { id: "plov", label: { uz: "Palov", ko: "플롭", ru: "Плов", en: "Plov", kk: "Палау", tg: "Палав", ky: "Палоо", zh: "抓饭" }, cover: photos.toyOshi },
+  { id: "salads", label: { uz: "Salatlar", ko: "샐러드", ru: "Салаты", en: "Salads", kk: "Салаттар", tg: "Салатҳо", ky: "Салаттар", zh: "沙拉" }, cover: photos.achchiqChuchuk },
+  { id: "bread", label: { uz: "Non va pishiriqlar", ko: "빵 · 페이스트리", ru: "Хлеб и выпечка", en: "Bread", kk: "Нан және тоқаштар", tg: "Нон ва пишириқҳо", ky: "Нан жана токочтор", zh: "馕与面点" }, cover: photos.tandirNon },
+  { id: "desserts", label: { uz: "Shirinliklar", ko: "디저트", ru: "Десерты", en: "Desserts", kk: "Тәттілер", tg: "Шириниҳо", ky: "Таттуулар", zh: "甜点" }, cover: photos.napoleon },
+  { id: "drinks", label: { uz: "Ichimliklar", ko: "음료", ru: "Напитки", en: "Drinks", kk: "Сусындар", tg: "Нӯшокиҳо", ky: "Суусундуктар", zh: "饮品" }, cover: photos.anorFresh },
+  { id: "extras", label: { uz: "Qoʻshimchalar", ko: "추가 메뉴", ru: "Дополнительно", en: "Extras", kk: "Қосымшалар", tg: "Иловаҳо", ky: "Кошумчалар", zh: "小食" }, cover: photos.kartoshkaFri },
 ];
 
 const PLOV_WORDS = ["plov", "pilaf", "pilau", "palov", "osh", "필라프"];
@@ -72,7 +72,7 @@ export const dishes: Dish[] = [
   {
     id: "shorva",
     category: "soups",
-    name: { uz: "Shoʻrva", ko: "쇼르바", ru: "Шурпа", en: "Shurpa", kk: "Сорпа", tg: "Шӯрбо", ky: "Шорпо" },
+    name: { uz: "Shoʻrva", ko: "쇼르바", ru: "Шурпа", en: "Shurpa", kk: "Сорпа", tg: "Шӯрбо", ky: "Шорпо", zh: "舒尔巴汤" },
     ingredients: {
       uz: "Mol goʻshti, kartoshka, sabzi, noʻxat, koʻkat",
       ko: "소고기, 감자, 당근, 병아리콩, 허브",
@@ -81,6 +81,7 @@ export const dishes: Dish[] = [
       kk: "Сиыр еті, картоп, сәбіз, ноқат, көк шөп",
       tg: "Гӯшти гов, картошка, сабзӣ, нахӯд, кабудӣ",
       ky: "Уй эти, картошка, сабиз, нокот, жашыл чөп",
+      zh: "牛肉、土豆、胡萝卜、鹰嘴豆、香草",
     },
     description: {
       uz: "Yirik mol goʻshti boʻlaklari va sabzavotlar solingan tiniq shoʻrva — oʻzbek dasturxonining mumtoz taomi.",
@@ -90,6 +91,7 @@ export const dishes: Dish[] = [
       kk: "Ірі сиыр еті мен көкөніс салынған мөлдір сорпа — өзбек дастарқанының классикалық тағамы.",
       tg: "Шӯрбои шаффоф бо порчаҳои калони гӯшти гов ва сабзавот — таоми классикии дастурхони ӯзбекӣ.",
       ky: "Ири уй эти жана жашылчалар салынган тунук шорпо — өзбек дасторконунун классикалык тамагы.",
+      zh: "清澈的汤里有大块牛肉和蔬菜 — 乌兹别克家常菜的经典。",
     },
     price: 10000,
     photo: photos.shorva,
@@ -98,7 +100,7 @@ export const dishes: Dish[] = [
   {
     id: "mastava",
     category: "soups",
-    name: { uz: "Mastava", ko: "마스타바", ru: "Мастава", en: "Mastava", kk: "Мастава", tg: "Мастоба", ky: "Мастава" },
+    name: { uz: "Mastava", ko: "마스타바", ru: "Мастава", en: "Mastava", kk: "Мастава", tg: "Мастоба", ky: "Мастава", zh: "马斯塔瓦汤" },
     ingredients: {
       uz: "Mol goʻshti, guruch, pomidor, kartoshka, sabzi, qatiq",
       ko: "소고기, 쌀, 토마토, 감자, 당근, 요거트",
@@ -107,6 +109,7 @@ export const dishes: Dish[] = [
       kk: "Сиыр еті, күріш, қызанақ, картоп, сәбіз, қатық",
       tg: "Гӯшти гов, биринҷ, помидор, картошка, сабзӣ, қатиқ",
       ky: "Уй эти, күрүч, помидор, картошка, сабиз, катык",
+      zh: "牛肉、大米、番茄、土豆、胡萝卜、酸奶（qatiq）",
     },
     description: {
       uz: "Pomidorli quyuq shoʻrva — guruch va sabzavotlar bilan, ustidan qatiq va koʻkat solib tortiladi.",
@@ -116,6 +119,7 @@ export const dishes: Dish[] = [
       kk: "Күріш пен көкөніс салынған қызанақты қою сорпа, үстіне қатық пен көк шөп қосып ұсынылады.",
       tg: "Шӯрбои ғализи помидорӣ бо биринҷ ва сабзавот; бо қатиқ ва кабудӣ пешкаш мешавад.",
       ky: "Күрүч жана жашылчалар салынган коюу помидор шорпосу, үстүнө катык жана жашыл чөп кошуп берилет.",
+      zh: "番茄汤底配大米和蔬菜的浓汤，上桌时加一勺酸奶和香草。",
     },
     price: 10000,
     photo: photos.mastava,
@@ -124,7 +128,7 @@ export const dishes: Dish[] = [
   {
     id: "milliy-lagmon",
     category: "soups",
-    name: { uz: "Milliy lagʻmon", ko: "우즈베크식 라그만", ru: "Миллий лагман", en: "Milliy Lagman", kk: "Ұлттық лағман", tg: "Лағмони миллӣ", ky: "Улуттук лагман" },
+    name: { uz: "Milliy lagʻmon", ko: "우즈베크식 라그만", ru: "Миллий лагман", en: "Milliy Lagman", kk: "Ұлттық лағман", tg: "Лағмони миллӣ", ky: "Улуттук лагман", zh: "乌兹别克拉条子" },
     ingredients: {
       uz: "Choʻzma lagʻmon, mol goʻshti, bolgar qalampiri, kartoshka, pomidor",
       ko: "손으로 늘린 면, 소고기, 피망, 감자, 토마토",
@@ -133,6 +137,7 @@ export const dishes: Dish[] = [
       kk: "Созба кеспе, сиыр еті, болгар бұрышы, картоп, қызанақ",
       tg: "Угрои кашидагӣ, гӯшти гов, қаламфури булғорӣ, картошка, помидор",
       ky: "Чоймо кесме, уй эти, болгар калемпири, картошка, помидор",
+      zh: "手工拉面、牛肉、甜椒、土豆、番茄",
     },
     description: {
       uz: "Milliy usulda: choʻzma lagʻmon goʻshtli va sabzavotli quyuq shoʻrvada tortiladi.",
@@ -142,6 +147,7 @@ export const dishes: Dish[] = [
       kk: "Ұлттық тәсілмен: созба кеспе етті-көкөністі қою сорпамен ұсынылады.",
       tg: "Ба тарзи миллӣ: угрои кашидагӣ дар шӯрбои ғализ бо гӯшт ва сабзавот.",
       ky: "Улуттук ыкма менен: чоймо кесме эттүү, жашылчалуу коюу шорпо менен берилет.",
+      zh: "乌兹别克民族风味拉面：手工拉面配浓郁的牛肉蔬菜汤。",
     },
     price: 10000,
     photo: photos.milliyLagmon,
@@ -150,7 +156,7 @@ export const dishes: Dish[] = [
   {
     id: "uygur-lagmon",
     category: "soups",
-    name: { uz: "Uygʻur lagʻmon", ko: "위구르 라그만", ru: "Уйгурский лагман", en: "Uyghur Lagman", kk: "Ұйғыр лағманы", tg: "Лағмони уйғурӣ", ky: "Уйгур лагманы" },
+    name: { uz: "Uygʻur lagʻmon", ko: "위구르 라그만", ru: "Уйгурский лагман", en: "Uyghur Lagman", kk: "Ұйғыр лағманы", tg: "Лағмони уйғурӣ", ky: "Уйгур лагманы", zh: "维吾尔拌面" },
     ingredients: {
       uz: "Choʻzma lagʻmon, mol goʻshti, bolgar qalampiri, pomidor, sarimsoq",
       ko: "손으로 늘린 면, 소고기, 피망, 토마토, 마늘",
@@ -159,6 +165,7 @@ export const dishes: Dish[] = [
       kk: "Созба кеспе, сиыр еті, болгар бұрышы, қызанақ, сарымсақ",
       tg: "Угрои кашидагӣ, гӯшти гов, қаламфури булғорӣ, помидор, сир",
       ky: "Чоймо кесме, уй эти, болгар калемпири, помидор, сарымсак",
+      zh: "手工拉面、牛肉、甜椒、番茄、大蒜",
     },
     description: {
       uz: "Uygʻurcha lagʻmon: choʻzma lagʻmon ustiga goʻshtli va sabzavotli vaju solinib, tagida ozgina shoʻrva bilan likopchada tortiladi.",
@@ -168,6 +175,7 @@ export const dishes: Dish[] = [
       kk: "Ұйғырша лағман: созба кеспенің үстіне етті-көкөністі қуырма салынып, табаққа аздап сорпамен ұсынылады.",
       tg: "Лағмони уйғурӣ: болои угрои кашидагӣ гӯшту сабзавоти бирён гузошта, бо каме шӯрбо дар табақ пешкаш мешавад.",
       ky: "Уйгурча лагман: чоймо кесменин үстүнө эт менен жашылча куурдагы салынып, тарелкага бир аз шорпо менен берилет.",
+      zh: "维吾尔风味拌面：手工拉面浇上牛肉和蔬菜，盛在盘中配少许汤汁。",
     },
     price: 10000,
     photo: photos.uygurLagmon,
@@ -177,7 +185,7 @@ export const dishes: Dish[] = [
   {
     id: "dolma", // id kept as is: existing orders and links still point here
     category: "soups",
-    name: { uz: "Galubsiy", ko: "갈룹시 (양배추 롤)", ru: "Голубцы", en: "Galubsiy (Cabbage Rolls)", kk: "Голубцы (қырыққабат орамы)", tg: "Голубсӣ (карами печонда)", ky: "Голубцы (капуста ороосу)" },
+    name: { uz: "Galubsiy", ko: "갈룹시 (양배추 롤)", ru: "Голубцы", en: "Galubsiy (Cabbage Rolls)", kk: "Голубцы (қырыққабат орамы)", tg: "Голубсӣ (карами печонда)", ky: "Голубцы (капуста ороосу)", zh: "卷心菜肉卷" },
     ingredients: {
       uz: "Karam bargi, goʻsht qiymasi, guruch, piyoz, pomidorli sho‘rva",
       ko: "양배추 잎, 다진 고기, 쌀, 양파, 토마토 국물",
@@ -186,6 +194,7 @@ export const dishes: Dish[] = [
       kk: "Қырыққабат жапырағы, тартылған ет, күріш, пияз, қызанақ сорпасы",
       tg: "Барги карам, қийма, биринҷ, пиёз, шӯрбои помидорӣ",
       ky: "Капуста жалбырагы, фарш, күрүч, пияз, помидор шорпосу",
+      zh: "卷心菜叶、肉末、大米、洋葱、番茄汤汁",
     },
     description: {
       uz: "Goʻsht qiymasi va guruch karam bargiga oʻralib, yengil pomidorli sho‘rvada dimlanadi.",
@@ -195,6 +204,7 @@ export const dishes: Dish[] = [
       kk: "Тартылған ет пен күрішті қырыққабат жапырағына орап, жеңіл қызанақ сорпасында бұқтырады.",
       tg: "Қийма ва биринҷ дар барги карам печонда шуда, дар шӯрбои сабуки помидорӣ дам дода мешавад.",
       ky: "Фарш менен күрүч капуста жалбырагына оролуп, жеңил помидор шорпосунда бышырылат.",
+      zh: "用卷心菜叶包裹肉末和大米，在清淡的番茄汤汁中慢炖。",
     },
     price: 11000,
     photo: photos.galubsiy,
@@ -203,7 +213,7 @@ export const dishes: Dish[] = [
   {
     id: "chuchvara",
     category: "soups",
-    name: { uz: "Chuchvara", ko: "추츠바라", ru: "Чучвара", en: "Chuchvara Dumpling Soup", kk: "Шұшпара", tg: "Тушбера (чучвара)", ky: "Чүчпара" },
+    name: { uz: "Chuchvara", ko: "추츠바라", ru: "Чучвара", en: "Chuchvara Dumpling Soup", kk: "Шұшпара", tg: "Тушбера (чучвара)", ky: "Чүчпара", zh: "小馄饨汤（Chuchvara）" },
     ingredients: {
       uz: "Goʻshtli mayda chuchvara, sho‘rva, piyoz, koʻkat",
       ko: "작은 고기만두, 육수, 양파, 허브",
@@ -212,6 +222,7 @@ export const dishes: Dish[] = [
       kk: "Етті ұсақ тұшпара, сорпа, пияз, көк шөп",
       tg: "Тушбераи хурди гӯштӣ, шӯрбо, пиёз, кабудӣ",
       ky: "Эттүү майда чүчпара, шорпо, пияз, жашыл чөп",
+      zh: "小肉馄饨、清汤、洋葱、香草",
     },
     description: {
       uz: "Ziravorli goʻsht qiymasi solingan mayda chuchvaralar, tiniq sho‘rvada tortiladi.",
@@ -221,6 +232,7 @@ export const dishes: Dish[] = [
       kk: "Дәмдеуішті тартылған ет салынған ұсақ шұшпара мөлдір сорпамен ұсынылады.",
       tg: "Тушбераҳои хурд бо қиймаи хушбӯй дар шӯрбои шаффоф пешкаш мешаванд.",
       ky: "Татымалдуу фарш салынган майда чүчпара тунук шорпо менен берилет.",
+      zh: "包着调味肉馅的小馄饨，盛在清汤中。",
     },
     price: 11000,
     photo: photos.chuchvara,
@@ -229,7 +241,7 @@ export const dishes: Dish[] = [
   {
     id: "ilik-shorva",
     category: "soups",
-    name: { uz: "Ilik shoʻrva (qoʻy goʻshti)", ko: "일릭 쇼르바 (양고기)", ru: "Илик шурпа (баранина)", en: "Ilik Shurpa (Lamb)", kk: "Жілік сорпа (қой еті)", tg: "Шӯрбои илик (гӯшти гӯсфанд)", ky: "Илик шорпо (кой эти)" },
+    name: { uz: "Ilik shoʻrva (qoʻy goʻshti)", ko: "일릭 쇼르바 (양고기)", ru: "Илик шурпа (баранина)", en: "Ilik Shurpa (Lamb)", kk: "Жілік сорпа (қой еті)", tg: "Шӯрбои илик (гӯшти гӯсфанд)", ky: "Илик шорпо (кой эти)", zh: "羊骨髓汤" },
     ingredients: {
       uz: "Qoʻy goʻshti, ilik suyak, sabzavotlar, koʻkat",
       ko: "양고기, 사골(골수 뼈), 채소, 허브",
@@ -238,6 +250,7 @@ export const dishes: Dish[] = [
       kk: "Қой еті, жілік сүйек, көкөністер, көк шөп",
       tg: "Гӯшти гӯсфанд, устухони мағздор, сабзавот, кабудӣ",
       ky: "Кой эти, жилик сөөк, жашылчалар, жашыл чөп",
+      zh: "羊肉、骨髓骨、蔬菜、香草",
     },
     description: {
       uz: "Ilik suyak bilan uzoq qaynatilgan quyuq va toʻyimli qoʻy goʻshti shoʻrvasi.",
@@ -247,6 +260,7 @@ export const dishes: Dish[] = [
       kk: "Жілік сүйекпен ұзақ қайнатылған қою әрі нәрлі қой етінің сорпасы.",
       tg: "Шӯрбои ғализ ва серғизои гӯшти гӯсфанд, ки бо устухони мағздор дер боз пухта мешавад.",
       ky: "Жилик сөөк менен узак кайнатылган коюу жана аштуу кой эти шорпосу.",
+      zh: "用骨髓骨慢炖数小时的浓郁羊肉汤。",
     },
     price: 12000,
     photo: photos.ilikShorva,
@@ -257,7 +271,7 @@ export const dishes: Dish[] = [
   {
     id: "qovurma-lagmon",
     category: "mains",
-    name: { uz: "Qovurma lagʻmon", ko: "볶음 라그만", ru: "Ковурма лагман", en: "Fried Noodles", kk: "Қуырма лағман", tg: "Лағмони бирён", ky: "Куурма лагман" },
+    name: { uz: "Qovurma lagʻmon", ko: "볶음 라그만", ru: "Ковурма лагман", en: "Fried Noodles", kk: "Қуырма лағман", tg: "Лағмони бирён", ky: "Куурма лагман", zh: "炒拉面" },
     ingredients: {
       uz: "Lagʻmon, mol goʻshti, bolgar qalampiri, piyoz",
       ko: "라그만 면, 소고기, 피망, 양파",
@@ -266,6 +280,7 @@ export const dishes: Dish[] = [
       kk: "Лағман кеспесі, сиыр еті, болгар бұрышы, пияз",
       tg: "Угрои лағмон, гӯшти гов, қаламфури булғорӣ, пиёз",
       ky: "Лагман кесмеси, уй эти, болгар калемпири, пияз",
+      zh: "拉面、牛肉、甜椒、洋葱",
     },
     description: {
       uz: "Lagʻmon goʻsht, qalampir va piyoz bilan qovuriladi.",
@@ -275,6 +290,7 @@ export const dishes: Dish[] = [
       kk: "Лағман кеспесі етпен, бұрышпен және пиязбен қуырылады.",
       tg: "Угрои лағмон бо гӯшт, қаламфур ва пиёз бирён карда мешавад.",
       ky: "Лагман кесмеси эт, калемпир жана пияз менен куурулат.",
+      zh: "拉面与牛肉、甜椒和洋葱同炒。",
     },
     price: 11000,
     photo: photos.qovurmaLagmon,
@@ -283,7 +299,7 @@ export const dishes: Dish[] = [
   {
     id: "manti",
     category: "mains",
-    name: { uz: "Manti", ko: "만티", ru: "Манты", en: "Manti Dumplings", kk: "Манты", tg: "Манту", ky: "Манты" },
+    name: { uz: "Manti", ko: "만티", ru: "Манты", en: "Manti Dumplings", kk: "Манты", tg: "Манту", ky: "Манты", zh: "曼提（蒸包子）" },
     ingredients: {
       uz: "Qoʻy va mol goʻshti, piyoz, zira, yupqa xamir",
       ko: "양고기·소고기, 양파, 커민, 얇은 피",
@@ -292,6 +308,7 @@ export const dishes: Dish[] = [
       kk: "Қой және сиыр еті, пияз, зире, жұқа қамыр",
       tg: "Гӯшти гӯсфанд ва гов, пиёз, зира, хамири тунук",
       ky: "Кой жана уй эти, пияз, зире, жука камыр",
+      zh: "羊肉和牛肉、洋葱、孜然、薄面皮",
     },
     description: {
       uz: "Sersuv goʻsht va piyozli, bugʻda pishirilgan yirik manti — bir laganda 6 boʻlak.",
@@ -301,9 +318,10 @@ export const dishes: Dish[] = [
       kk: "Шырынды ет пен пияз салынған, буға піскен ірі манты — бір табақта 6 дана.",
       tg: "Мантуи калони буғпаз бо гӯшти серобу пиёз — дар як табақ 6 дона.",
       ky: "Ширелүү эт жана пияз салынган, бууга бышкан ири манты — бир табакта 6 даана.",
+      zh: "包着多汁肉馅和洋葱的大蒸包 — 每盘 6 个。",
     },
     price: 12000,
-    portion: { uz: "6 boʻlak", ko: "6조각", ru: "6 штук", en: "6 pieces", kk: "6 дана", tg: "6 дона", ky: "6 даана" },
+    portion: { uz: "6 boʻlak", ko: "6조각", ru: "6 штук", en: "6 pieces", kk: "6 дана", tg: "6 дона", ky: "6 даана", zh: "6 个" },
     photo: photos.manti,
     tags: ["featured"],
     keywords: ["manty", "mantu", "dumplings", "만두", "찐만두"],
@@ -311,7 +329,7 @@ export const dishes: Dish[] = [
   {
     id: "xonim",
     category: "mains",
-    name: { uz: "Xonim", ko: "호님 (말이 찐만두)", ru: "Ханум", en: "Khanum Steamed Roll", kk: "Ханым", tg: "Хонум", ky: "Ханум" },
+    name: { uz: "Xonim", ko: "호님 (말이 찐만두)", ru: "Ханум", en: "Khanum Steamed Roll", kk: "Ханым", tg: "Хонум", ky: "Ханум", zh: "哈努姆肉卷" },
     ingredients: {
       uz: "Yupqa xamir, mol goʻshti, piyoz, ziravorlar",
       ko: "얇은 반죽, 소고기, 양파, 향신료",
@@ -320,6 +338,7 @@ export const dishes: Dish[] = [
       kk: "Жұқа қамыр, сиыр еті, пияз, дәмдеуіштер",
       tg: "Хамири тунук, гӯшти гов, пиёз, ҳанут",
       ky: "Жука камыр, уй эти, пияз, татымалдар",
+      zh: "薄面皮、牛肉、洋葱、香料",
     },
     description: {
       uz: "Yupqa xamirga mol goʻshti va piyoz oʻralib, bugʻda pishiriladi — bir likopchada 5 boʻlak.",
@@ -329,16 +348,17 @@ export const dishes: Dish[] = [
       kk: "Жұқа қамырға сиыр еті мен пияз оралып, буға пісіріледі — бір тәрелкеде 5 кесек.",
       tg: "Ба хамири тунук гӯшти гов ва пиёз печонда, дар буғ пухта мешавад — дар як табақча 5 порча.",
       ky: "Жука камырга уй эти менен пияз оролуп, бууга бышырылат — бир тарелкада 5 кесим.",
+      zh: "薄面皮卷入调味牛肉和洋葱后蒸熟 — 每盘 5 块。",
     },
     price: 11000,
-    portion: { uz: "5 boʻlak", ko: "5조각", ru: "5 кусочков", en: "5 pieces", kk: "5 кесек", tg: "5 порча", ky: "5 кесим" },
+    portion: { uz: "5 boʻlak", ko: "5조각", ru: "5 кусочков", en: "5 pieces", kk: "5 кесек", tg: "5 порча", ky: "5 кесим", zh: "5 块" },
     photo: photos.xonim,
     keywords: ["xonim", "khanum", "hanum", "khonim", "honim", "roll", "steamed", "말이"],
   },
   {
     id: "qozon-kabob",
     category: "mains",
-    name: { uz: "Qozon kabob", ko: "카잔 케밥", ru: "Казан-кебаб", en: "Kazan Kebab", kk: "Қазан кәуап", tg: "Қозон-кабоб", ky: "Казан кебеб" },
+    name: { uz: "Qozon kabob", ko: "카잔 케밥", ru: "Казан-кебаб", en: "Kazan Kebab", kk: "Қазан кәуап", tg: "Қозон-кабоб", ky: "Казан кебеб", zh: "大锅烤肉（Qozon kabob）" },
     ingredients: {
       uz: "Qoʻy qovurgʻasi, fri kartoshka, piyoz, zira",
       ko: "양갈비, 감자튀김, 양파, 커민",
@@ -347,6 +367,7 @@ export const dishes: Dish[] = [
       kk: "Қой қабырғасы, фри картобы, пияз, зире",
       tg: "Қабурғаи гӯсфанд, картошкаи фри, пиёз, зира",
       ky: "Кой кабыргасы, фри картошкасы, пияз, зире",
+      zh: "羊排、薯条、洋葱、孜然",
     },
     description: {
       uz: "Qozonda tilla rang tusga kirguncha qovurilgan qoʻy qovurgʻasi — fri kartoshka bilan tortiladi.",
@@ -356,6 +377,7 @@ export const dishes: Dish[] = [
       kk: "Қазанда алтын түске енгенше қуырылған қой қабырғасы — фри картобымен ұсынылады.",
       tg: "Қабурғаи гӯсфанд, ки дар қозон то ранги тиллоӣ бирён шудааст, бо картошкаи фри пешкаш мешавад.",
       ky: "Казанда алтын түскө киргенче куурулган кой кабыргасы — фри картошкасы менен берилет.",
+      zh: "在大锅中炸至金黄的羊排，配薯条。",
     },
     price: 13000,
     photo: photos.qozonKabob,
@@ -365,7 +387,7 @@ export const dishes: Dish[] = [
   {
     id: "tandir-kabob",
     category: "mains",
-    name: { uz: "Tandir kabob", ko: "탄디르 케밥 (화덕 양고기)", ru: "Тандыр-кебаб", en: "Tandir Kebab", kk: "Тандыр кәуап", tg: "Кабоби танӯрӣ", ky: "Тандыр кебеб" },
+    name: { uz: "Tandir kabob", ko: "탄디르 케밥 (화덕 양고기)", ru: "Тандыр-кебаб", en: "Tandir Kebab", kk: "Тандыр кәуап", tg: "Кабоби танӯрӣ", ky: "Тандыр кебеб", zh: "馕坑烤肉" },
     ingredients: {
       uz: "Qoʻy goʻshti, tuz, ziravorlar",
       ko: "양고기, 소금, 향신료",
@@ -374,6 +396,7 @@ export const dishes: Dish[] = [
       kk: "Қой еті, тұз, дәмдеуіштер",
       tg: "Гӯшти гӯсфанд, намак, ҳанут",
       ky: "Кой эти, туз, татымалдар",
+      zh: "羊肉、盐、香料",
     },
     description: {
       uz: "Tandirda sekin pishirilgan yumshoq va sersuv qoʻy goʻshti.",
@@ -383,6 +406,7 @@ export const dishes: Dish[] = [
       kk: "Тандырда баяу пісірілген жұмсақ әрі шырынды қой еті.",
       tg: "Гӯшти нарм ва серобии гӯсфанд, ки дар танӯр оҳиста пухта шудааст.",
       ky: "Тандырда жай бышырылган жумшак жана ширелүү кой эти.",
+      zh: "在泥制馕坑中慢烤的鲜嫩多汁羊肉。",
     },
     price: 14000,
     photo: photos.tandirKabob,
@@ -391,7 +415,7 @@ export const dishes: Dish[] = [
   {
     id: "achchiq-gosht",
     category: "mains",
-    name: { uz: "Achchiq goʻsht", ko: "매운 고기볶음", ru: "Аччик гушт", en: "Spicy Fried Meat", kk: "Ащы ет", tg: "Гӯшти тунд", ky: "Ачуу эт" },
+    name: { uz: "Achchiq goʻsht", ko: "매운 고기볶음", ru: "Аччик гушт", en: "Spicy Fried Meat", kk: "Ащы ет", tg: "Гӯшти тунд", ky: "Ачуу эт", zh: "香辣炒肉" },
     ingredients: {
       uz: "Mol goʻshti, bolgar qalampiri, piyoz, pomidor, achchiq qalampir",
       ko: "소고기, 피망, 양파, 토마토, 고추",
@@ -400,6 +424,7 @@ export const dishes: Dish[] = [
       kk: "Сиыр еті, болгар бұрышы, пияз, қызанақ, ащы бұрыш",
       tg: "Гӯшти гов, қаламфури булғорӣ, пиёз, помидор, қаламфури тунд",
       ky: "Уй эти, болгар калемпири, пияз, помидор, ачуу калемпир",
+      zh: "牛肉、甜椒、洋葱、番茄、辣椒",
     },
     description: {
       uz: "Goʻsht va sabzavotlar achchiq qalampir bilan qovuriladi — toʻyimli va xushboʻy.",
@@ -409,6 +434,7 @@ export const dishes: Dish[] = [
       kk: "Ет пен көкөніс ащы бұрышпен қуырылады — тойымды әрі хош иісті.",
       tg: "Гӯшт ва сабзавот бо қаламфури тунд бирён карда мешаванд — серғизо ва хушбӯй.",
       ky: "Эт менен жашылчалар ачуу калемпир менен куурулат — тойгузган жана жыпар жыттуу.",
+      zh: "牛肉和蔬菜与辣椒同炒 — 香浓下饭。",
     },
     price: 13000,
     photo: photos.achchiqGosht,
@@ -418,7 +444,7 @@ export const dishes: Dish[] = [
   {
     id: "jiz",
     category: "mains",
-    name: { uz: "Jiz", ko: "지즈 (양고기 볶음)", ru: "Жиз", en: "Jiz Fried Lamb", kk: "Жиз (қуырылған қой еті)", tg: "Ҷиз (гӯшти бирён)", ky: "Жиз (куурулган кой эти)" },
+    name: { uz: "Jiz", ko: "지즈 (양고기 볶음)", ru: "Жиз", en: "Jiz Fried Lamb", kk: "Жиз (қуырылған қой еті)", tg: "Ҷиз (гӯшти бирён)", ky: "Жиз (куурулган кой эти)", zh: "吉兹煎羊肉" },
     ingredients: {
       uz: "Qoʻy goʻshti, dumba yogʻi, piyoz, ziravorlar",
       ko: "양고기, 양 꼬리 기름, 양파, 향신료",
@@ -427,6 +453,7 @@ export const dishes: Dish[] = [
       kk: "Қой еті, құйрық май, пияз, дәмдеуіштер",
       tg: "Гӯшти гӯсфанд, равғани думба, пиёз, ҳанут",
       ky: "Кой эти, куйрук май, пияз, татымалдар",
+      zh: "羊肉、羊尾油、洋葱、香料",
     },
     description: {
       uz: "Qozonda oʻz yogʻida jizillab qovurilgan sersuv qoʻy goʻshti boʻlaklari — piyoz bilan tortiladi.",
@@ -436,6 +463,7 @@ export const dishes: Dish[] = [
       kk: "Қазанда өз майында шыжылдап қуырылған шырынды қой етінің кесектері — пиязбен ұсынылады.",
       tg: "Порчаҳои серобии гӯшти гӯсфанд, ки дар қозон бо равғани худ ҷизиллос бирён шудаанд, бо пиёз пешкаш мешаванд.",
       ky: "Казанда өз майында чыжылдап куурулган ширелүү кой этинин кесимдери — пияз менен берилет.",
+      zh: "多汁的羊肉块在大锅中用自身油脂煎香，配洋葱。",
     },
     price: 13000,
     photo: photos.jiz,
@@ -444,7 +472,7 @@ export const dishes: Dish[] = [
   {
     id: "beshbarmoq",
     category: "mains",
-    name: { uz: "Beshbarmoq", ko: "베시바르막", ru: "Бешбармак", en: "Beshbarmak", kk: "Бешбармақ", tg: "Бешбармоқ", ky: "Бешбармак" },
+    name: { uz: "Beshbarmoq", ko: "베시바르막", ru: "Бешбармак", en: "Beshbarmak", kk: "Бешбармақ", tg: "Бешбармоқ", ky: "Бешбармак", zh: "手抓肉面（Beshbarmak）" },
     ingredients: {
       uz: "Keng yupqa xamir, qaynatilgan goʻsht, piyoz, shoʻrva",
       ko: "넓고 얇은 면, 삶은 고기, 양파, 육수",
@@ -453,6 +481,7 @@ export const dishes: Dish[] = [
       kk: "Кең жайылған жұқа қамыр, асылған ет, пияз, сорпа",
       tg: "Хамири паҳни тунук, гӯшти обпаз, пиёз, шӯрбо",
       ky: "Кенен жайылган жука камыр, бышкан эт, пияз, шорпо",
+      zh: "宽薄面片、煮肉、洋葱、肉汤",
     },
     description: {
       uz: "Keng yoyilgan xamir ustiga yumshoq qaynatilgan goʻsht va piyoz solib tortiladigan anʼanaviy taom.",
@@ -462,6 +491,7 @@ export const dishes: Dish[] = [
       kk: "Кең жайылған қамырдың үстіне жұмсақ асылған ет пен пияз салып ұсынылатын дәстүрлі тағам.",
       tg: "Таоми анъанавӣ: болои хамири паҳн гӯшти нарми обпаз ва пиёз гузошта пешкаш мешавад.",
       ky: "Кенен жайылган камырдын үстүнө жумшак бышкан эт жана пияз салынып берилүүчү салттуу тамак.",
+      zh: "传统菜肴：宽面片上铺鲜嫩的煮肉和洋葱。",
     },
     price: 16000,
     photo: photos.beshbarmoq,
@@ -470,7 +500,7 @@ export const dishes: Dish[] = [
   {
     id: "qovurdoq",
     category: "mains",
-    name: { uz: "Qovurdoq", ko: "코부르도크 (말고기 볶음)", ru: "Ковурдак из конины", en: "Qovurdoq Horse Meat", kk: "Жылқы етінен қуырдақ", tg: "Қовурдоқ аз гӯшти асп", ky: "Жылкы этинен куурдак" },
+    name: { uz: "Qovurdoq", ko: "코부르도크 (말고기 볶음)", ru: "Ковурдак из конины", en: "Qovurdoq Horse Meat", kk: "Жылқы етінен қуырдақ", tg: "Қовурдоқ аз гӯшти асп", ky: "Жылкы этинен куурдак", zh: "炒马肉（Qovurdoq）" },
     ingredients: {
       uz: "Ot goʻshti, qovurilgan kartoshka, piyoz, ziravorlar",
       ko: "말고기, 감자튀김, 양파, 향신료",
@@ -479,6 +509,7 @@ export const dishes: Dish[] = [
       kk: "Жылқы еті, қуырылған картоп, пияз, дәмдеуіштер",
       tg: "Гӯшти асп, картошкаи бирён, пиёз, ҳанут",
       ky: "Жылкы эти, куурулган картошка, пияз, татымалдар",
+      zh: "马肉、炸土豆、洋葱、香料",
     },
     description: {
       uz: "Anʼanaviy ot goʻshtidan qovurdoq, qovurilgan kartoshka boʻlaklari bilan — qizigan metall idishda tortiladi.",
@@ -488,6 +519,7 @@ export const dishes: Dish[] = [
       kk: "Жылқы етінен дәстүрлі қуырдақ, қуырылған картоп тілімдерімен — қызған металл ыдыста ұсынылады.",
       tg: "Қовурдоқи анъанавӣ аз гӯшти асп бо порчаҳои картошкаи бирён — дар зарфи гарми металлӣ пешкаш мешавад.",
       ky: "Жылкы этинен салттуу куурдак, куурулган картошка тилимдери менен — ысыган темир идиште берилет.",
+      zh: "传统炒马肉配炸土豆片，盛在铁盘中滋滋作响地上桌。",
     },
     price: 13000,
     photo: photos.qovurdoq,
@@ -496,7 +528,7 @@ export const dishes: Dish[] = [
   {
     id: "qurtoba",
     category: "mains",
-    name: { uz: "Qurtoba", ko: "쿠르토바", ru: "Куртоба", en: "Qurtoba", kk: "Құртоб", tg: "Қурутоб", ky: "Курутоб" },
+    name: { uz: "Qurtoba", ko: "쿠르토바", ru: "Куртоба", en: "Qurtoba", kk: "Құртоб", tg: "Қурутоб", ky: "Курутоб", zh: "酸奶疙瘩泡馕（Qurtoba）" },
     ingredients: {
       uz: "Qurut sousi, non boʻlaklari, piyoz, pomidor, koʻkat",
       ko: "쿠루트(말린 요거트) 소스, 빵 조각, 양파, 토마토, 허브",
@@ -505,6 +537,7 @@ export const dishes: Dish[] = [
       kk: "Құрт тұздығы, нан тілімдері, пияз, қызанақ, көк шөп",
       tg: "Қурутоби қурут, пораҳои нон, пиёз, помидор, кабудӣ",
       ky: "Курут соусу, нан бөлүктөрү, пияз, помидор, жашыл чөп",
+      zh: "酸奶疙瘩（qurut）酱、馕块、洋葱、番茄、香草",
     },
     description: {
       uz: "Qurut sousiga botirilgan non boʻlaklari ustiga piyoz, pomidor va koʻkat solinadigan anʼanaviy taom.",
@@ -514,6 +547,7 @@ export const dishes: Dish[] = [
       kk: "Құрт тұздығына малынған нан тілімдерінің үстіне пияз, қызанақ және көк шөп салынатын дәстүрлі тағам.",
       tg: "Таоми анъанавӣ: пораҳои нон дар оби қурут тар карда, болояш пиёз, помидор ва кабудӣ гузошта мешавад.",
       ky: "Курут соусуна малынган нан бөлүктөрүнүн үстүнө пияз, помидор жана жашыл чөп салынган салттуу тамак.",
+      zh: "传统菜肴：馕块浸入酸奶疙瘩酱，上面铺洋葱、番茄和香草。",
     },
     price: 15000,
     photo: photos.qurtoba,
@@ -522,7 +556,7 @@ export const dishes: Dish[] = [
   {
     id: "bifshteks",
     category: "mains",
-    name: { uz: "Bifshteks", ko: "비프스테이크", ru: "Бифштекс", en: "Beefsteak", kk: "Бифштекс", tg: "Бифштекс", ky: "Бифштекс" },
+    name: { uz: "Bifshteks", ko: "비프스테이크", ru: "Бифштекс", en: "Beefsteak", kk: "Бифштекс", tg: "Бифштекс", ky: "Бифштекс", zh: "牛排" },
     ingredients: {
       uz: "Mol goʻshti, ziravorlar",
       ko: "소고기, 향신료",
@@ -531,6 +565,7 @@ export const dishes: Dish[] = [
       kk: "Сиыр еті, дәмдеуіштер",
       tg: "Гӯшти гов, ҳанут",
       ky: "Уй эти, татымалдар",
+      zh: "牛肉、香料",
     },
     description: {
       uz: "Tovada qovurilgan mol goʻshtidan bifshteks.",
@@ -540,6 +575,7 @@ export const dishes: Dish[] = [
       kk: "Табада қуырылған сиыр етінен бифштекс.",
       tg: "Бифштекси гӯшти гов, ки дар тоба бирён шудааст.",
       ky: "Табада куурулган уй этинен бифштекс.",
+      zh: "平底锅煎牛排。",
     },
     price: 12000,
     photo: photos.bifshteks,
@@ -548,7 +584,7 @@ export const dishes: Dish[] = [
   {
     id: "tabaka",
     category: "mains",
-    name: { uz: "Tabaka", ko: "타바카 (눌러 구운 닭)", ru: "Цыплёнок табака", en: "Chicken Tabaka", kk: "Табака тауық", tg: "Мурғи табака", ky: "Табака тоок" },
+    name: { uz: "Tabaka", ko: "타바카 (눌러 구운 닭)", ru: "Цыплёнок табака", en: "Chicken Tabaka", kk: "Табака тауық", tg: "Мурғи табака", ky: "Табака тоок", zh: "压烤鸡（Tabaka）" },
     ingredients: {
       uz: "Tovuq, sarimsoq, ziravorlar",
       ko: "닭고기, 마늘, 향신료",
@@ -557,6 +593,7 @@ export const dishes: Dish[] = [
       kk: "Тауық, сарымсақ, дәмдеуіштер",
       tg: "Мурғ, сир, ҳанут",
       ky: "Тоок, сарымсак, татымалдар",
+      zh: "鸡肉、大蒜、香料",
     },
     description: {
       uz: "Yassilab, yuk ostida qizartirib qovurilgan tovuq — tashqarisi qarsildoq, ichi sersuv.",
@@ -566,6 +603,7 @@ export const dishes: Dish[] = [
       kk: "Жалпайтып, салмақ астында қызарта қуырылған тауық — сырты қытырлақ, іші шырынды.",
       tg: "Мурғи паҳнкардашуда, ки зери фишор то сурх шудан бирён мешавад — берунаш қарсос, дарунаш сероб.",
       ky: "Жалпайтып, салмак астында кызарта куурулган тоок — сырты кытырак, ичи ширелүү.",
+      zh: "将整鸡压平后用重物压着煎 — 外酥里嫩。",
     },
     price: 10000,
     photo: photos.tabaka,
@@ -574,7 +612,7 @@ export const dishes: Dish[] = [
   {
     id: "qiyma-shashlik",
     category: "mains",
-    name: { uz: "Qiyma shashlik", ko: "다진 고기 샤슬릭", ru: "Шашлык из фарша", en: "Minced Meat Shashlik", kk: "Қиыма шашлык", tg: "Шашлики қиймагӣ", ky: "Кыйма шашлык" },
+    name: { uz: "Qiyma shashlik", ko: "다진 고기 샤슬릭", ru: "Шашлык из фарша", en: "Minced Meat Shashlik", kk: "Қиыма шашлык", tg: "Шашлики қиймагӣ", ky: "Кыйма шашлык", zh: "肉末烤串" },
     ingredients: {
       uz: "Goʻsht qiymasi, piyoz, ziravorlar",
       ko: "다진 고기, 양파, 향신료",
@@ -583,6 +621,7 @@ export const dishes: Dish[] = [
       kk: "Тартылған ет, пияз, дәмдеуіштер",
       tg: "Қийма, пиёз, ҳанут",
       ky: "Фарш, пияз, татымалдар",
+      zh: "肉末、洋葱、香料",
     },
     description: {
       uz: "Ziravorli goʻsht qiymasi sixga oʻralib, choʻgʻda pishiriladi.",
@@ -592,6 +631,7 @@ export const dishes: Dish[] = [
       kk: "Дәмдеуішті тартылған ет шампурға оралып, шоқта пісіріледі.",
       tg: "Қиймаи хушбӯй ба сих печонда, дар оташи ангишт пухта мешавад.",
       ky: "Татымалдуу фарш шишке оролуп, чокко бышырылат.",
+      zh: "调味肉末裹在扦子上烤制。",
     },
     price: 6000,
     photo: photos.qiymaShashlik,
@@ -600,7 +640,7 @@ export const dishes: Dish[] = [
   {
     id: "kuskavoy-shashlik",
     category: "mains",
-    name: { uz: "Kuskavoy shashlik", ko: "양고기 덩어리 샤슬릭", ru: "Кусковой шашлык", en: "Lamb Chunk Shashlik", kk: "Кесек ет шашлығы", tg: "Шашлики порчагӣ", ky: "Кесек эт шашлыгы" },
+    name: { uz: "Kuskavoy shashlik", ko: "양고기 덩어리 샤슬릭", ru: "Кусковой шашлык", en: "Lamb Chunk Shashlik", kk: "Кесек ет шашлығы", tg: "Шашлики порчагӣ", ky: "Кесек эт шашлыгы", zh: "羊肉块烤串" },
     ingredients: {
       uz: "Marinadlangan qoʻy goʻshti boʻlaklari, piyoz, ziravorlar",
       ko: "양념한 양고기 덩어리, 양파, 향신료",
@@ -609,6 +649,7 @@ export const dishes: Dish[] = [
       kk: "Маринадталған қой етінің кесектері, пияз, дәмдеуіштер",
       tg: "Порчаҳои маринадшудаи гӯшти гӯсфанд, пиёз, ҳанут",
       ky: "Маринаддалган кой этинин кесимдери, пияз, татымалдар",
+      zh: "腌制羊肉块、洋葱、香料",
     },
     description: {
       uz: "Marinadlangan sersuv qoʻy goʻshti boʻlaklari sixda pishiriladi.",
@@ -618,6 +659,7 @@ export const dishes: Dish[] = [
       kk: "Шампурда шоққа пісірілген маринадталған шырынды қой еті.",
       tg: "Порчаҳои серобии маринадшудаи гӯшти гӯсфанд, ки дар сих пухта мешаванд.",
       ky: "Шишке сайылып, чокко бышырылган маринаддалган ширелүү кой эти.",
+      zh: "腌制的多汁羊肉块串在扦子上烤制。",
     },
     price: 6500,
     photo: photos.kuskavoyShashlik,
@@ -627,7 +669,7 @@ export const dishes: Dish[] = [
   {
     id: "qanot-shashlik",
     category: "mains",
-    name: { uz: "Qanot shashlik", ko: "닭날개 샤슬릭", ru: "Шашлык из крылышек", en: "Chicken Wing Shashlik", kk: "Қанат шашлығы", tg: "Шашлики боли мурғ", ky: "Канат шашлыгы" },
+    name: { uz: "Qanot shashlik", ko: "닭날개 샤슬릭", ru: "Шашлык из крылышек", en: "Chicken Wing Shashlik", kk: "Қанат шашлығы", tg: "Шашлики боли мурғ", ky: "Канат шашлыгы", zh: "鸡翅烤串" },
     ingredients: {
       uz: "Tovuq qanotlari, marinad, ziravorlar",
       ko: "닭날개, 양념, 향신료",
@@ -636,6 +678,7 @@ export const dishes: Dish[] = [
       kk: "Тауық қанаттары, маринад, дәмдеуіштер",
       tg: "Боли мурғ, маринад, ҳанут",
       ky: "Тоок канаттары, маринад, татымалдар",
+      zh: "鸡翅、腌料、香料",
     },
     description: {
       uz: "Marinadlangan tovuq qanotlari sixda pishiriladi.",
@@ -645,6 +688,7 @@ export const dishes: Dish[] = [
       kk: "Маринадталған тауық қанаттары шампурда шоққа пісіріледі.",
       tg: "Болҳои маринадшудаи мурғ дар сих пухта мешаванд.",
       ky: "Маринаддалган тоок канаттары шишке сайылып, чокко бышырылат.",
+      zh: "腌制鸡翅串在扦子上烤制。",
     },
     price: 5500,
     photo: photos.qanotShashlik,
@@ -653,7 +697,7 @@ export const dishes: Dish[] = [
   {
     id: "tovuq-kabob",
     category: "mains",
-    name: { uz: "Tovuq kabobi", ko: "닭고기 샤슬릭", ru: "Шашлык из курицы", en: "Chicken Shashlik", kk: "Тауық шашлығы", tg: "Шашлики мурғ", ky: "Тоок шашлыгы" },
+    name: { uz: "Tovuq kabobi", ko: "닭고기 샤슬릭", ru: "Шашлык из курицы", en: "Chicken Shashlik", kk: "Тауық шашлығы", tg: "Шашлики мурғ", ky: "Тоок шашлыгы", zh: "鸡肉烤串" },
     ingredients: {
       uz: "Tovuq goʻshti, qatiqli marinad, sarimsoq, paprika",
       ko: "닭고기, 요거트 양념, 마늘, 파프리카",
@@ -662,6 +706,7 @@ export const dishes: Dish[] = [
       kk: "Тауық еті, қатық маринады, сарымсақ, паприка",
       tg: "Гӯшти мурғ, маринади қатиқӣ, сир, паприка",
       ky: "Тоок эти, катык маринады, сарымсак, паприка",
+      zh: "鸡肉、酸奶腌料、大蒜、红椒粉",
     },
     description: {
       uz: "Qatiq va ziravorlarda marinadlangan tovuq goʻshti sixda pishiriladi.",
@@ -671,6 +716,7 @@ export const dishes: Dish[] = [
       kk: "Қатық пен дәмдеуішке маринадталған тауық еті шампурда пісіріледі.",
       tg: "Гӯшти мурғ, ки дар қатиқ ва ҳанут маринад шудааст, дар сих пухта мешавад.",
       ky: "Катык жана татымалдарга маринаддалган тоок эти шишке бышырылат.",
+      zh: "用酸奶和香料腌制的鸡肉，串在扦子上烤制。",
     },
     price: 5500,
     photo: photos.tovuqKabob,
@@ -679,35 +725,65 @@ export const dishes: Dish[] = [
   {
     id: "assorti-kabob",
     category: "mains",
-    name: { uz: "Assorti kabob", ko: "모둠 케밥", ru: "Шашлык ассорти", en: "Mixed Kebab Platter", kk: "Ассорти шашлык", tg: "Шашлики ассорти", ky: "Ассорти шашлык" },
+    name: { uz: "Assorti shashlik", ko: "모둠 샤슬릭", ru: "Шашлык ассорти", en: "Assorted Shashlik", kk: "Ассорти шашлык", tg: "Шашлики ассорти", ky: "Ассорти шашлык", zh: "什锦烤肉串" },
     ingredients: {
-      uz: "Qoʻy, tovuq va qiyma kabob, grilda pishgan sabzavotlar, piyoz",
-      ko: "양고기·닭고기·룰라 꼬치, 구운 채소, 양파",
-      ru: "Шашлык из баранины и курицы, люля-кебаб, овощи гриль, лук",
-      en: "Lamb, chicken & lula skewers, grilled vegetables, onion",
-      kk: "Қой еті, тауық еті және люля шашлығы, гриль көкөністер, пияз",
-      tg: "Шашлики гӯшти гӯсфанд, мурғ ва люля, сабзавоти грил, пиёз",
-      ky: "Кой эти, тоок эти жана люля шашлыгы, грилдеги жашылчалар, пияз",
+      uz: "Qiyma shashlik, kuskavoy shashlik, tovuq qanoti shashlik, pomidor va bolgar qalampiri shashligi — 4 six",
+      ko: "다진 고기 샤슬릭, 양고기 덩어리 샤슬릭, 닭날개 샤슬릭, 토마토·파프리카 꼬치 — 4꼬치",
+      ru: "Шашлык из фарша, кусковой шашлык, шашлык из куриных крылышек, шашлык из помидоров и болгарского перца — 4 шампура",
+      en: "Minced meat, lamb chunk, chicken wing, and tomato & bell pepper skewers — 4 skewers",
+      kk: "Қиыма шашлык, кесек ет шашлығы, тауық қанаты шашлығы, қызанақ пен болгар бұрышы шашлығы — 4 шампур",
+      tg: "Шашлики қиймагӣ, шашлики порчагӣ, шашлики боли мурғ, шашлики помидор ва қаламфури булғорӣ — 4 сих",
+      ky: "Кыйма шашлык, кесек эт шашлыгы, тоок канаты шашлыгы, помидор жана болгар калемпиринин шашлыгы — 4 шиш",
+      zh: "肉末烤串、羊肉块烤串、鸡翅烤串、番茄甜椒烤串 — 共 4 串",
     },
     description: {
-      uz: "Qoʻy, tovuq va qiyma kaboblari hamda grilda pishgan sabzavotlar toʻplami.",
-      ko: "양고기·닭고기·룰라 꼬치와 구운 채소를 한 접시에 담은 모둠 케밥입니다.",
-      ru: "Ассорти из шашлыка из баранины, курицы и люля-кебаба с овощами гриль.",
-      en: "An assortment of lamb, chicken and lula skewers with grilled vegetables.",
-      kk: "Қой еті, тауық еті және люля шашлығының гриль көкөністермен ассортиі.",
-      tg: "Ассортии шашлики гӯшти гӯсфанд, мурғ ва люля бо сабзавоти грил.",
-      ky: "Кой эти, тоок эти жана люля шашлыгынын грилдеги жашылчалар менен ассортиси.",
+      uz: "Toʻrt sixli assorti: bittadan qiyma, kuskavoy va tovuq qanoti shashlik hamda pomidor va bolgar qalampiridan bitta sabzavot shashlik.",
+      ko: "꼬치 4개 모둠: 다진 고기·양고기 덩어리·닭날개 샤슬릭 각 1개와 토마토·파프리카 꼬치 1개입니다.",
+      ru: "Ассорти из четырёх шампуров: по одному шашлыку из фарша, кусковому и из куриных крылышек, плюс шампур с помидорами и болгарским перцем.",
+      en: "Four skewers: one each of minced meat, lamb chunk and chicken wing shashlik, plus one tomato and bell pepper skewer.",
+      kk: "Төрт шампурлы ассорти: бір-бірден қиыма, кесек ет және тауық қанаты шашлығы, сондай-ақ бір қызанақ пен болгар бұрышы шашлығы.",
+      tg: "Ассортӣ аз чор сих: якто-якто шашлики қиймагӣ, порчагӣ ва боли мурғ, инчунин як сихи помидор ва қаламфури булғорӣ.",
+      ky: "Төрт шиштүү ассорти: бирден кыйма, кесек эт жана тоок канаты шашлыгы, ошондой эле бир помидор менен болгар калемпиринин шишы.",
+      zh: "四串拼盘：肉末烤串、羊肉块烤串、鸡翅烤串各一串，外加一串番茄甜椒烤串。",
     },
-    price: null,
+    price: 19000,
     photo: photos.assortiKabob,
-    keywords: [...KEBAB_WORDS, "mixed", "assorted", "assorti", "platter", "모둠"],
+    keywords: [...KEBAB_WORDS, "mixed", "assorted", "assorti", "platter", "wing", "tomato", "pepper", "모둠", "什锦"],
   },
 
   // ─── Plov ────────────────────────────────────────────────────────────
   {
-    id: "toy-oshi",
+    id: "namangan-oshi", // id kept: links and saved favorites still point here
     category: "plov",
-    name: { uz: "Toʻy oshi", ko: "잔치 플롭", ru: "Свадебный плов", en: "Wedding Plov", kk: "Той палауы", tg: "Оши тӯй", ky: "Той палоосу" },
+    name: { uz: "Osh", ko: "플롭", ru: "Плов", en: "Plov", kk: "Палау", tg: "Ош", ky: "Палоо", zh: "抓饭" },
+    ingredients: {
+      uz: "Lazer guruch, qoʻy goʻshti, sariq sabzi, piyoz, zira",
+      ko: "레이저(Lazer) 쌀, 양고기, 노란 당근, 양파, 커민",
+      ru: "Рис «Лазер», баранина, жёлтая морковь, лук, зира",
+      en: "Lazer rice, lamb, yellow carrot, onion, cumin",
+      kk: "«Лазер» күріші, қой еті, сары сәбіз, пияз, зире",
+      tg: "Биринҷи «Лазер», гӯшти гӯсфанд, сабзии зард, пиёз, зира",
+      ky: "«Лазер» күрүчү, кой эти, сары сабиз, пияз, зире",
+      zh: "Lazer 大米、羊肉、黄胡萝卜、洋葱、孜然",
+    },
+    description: {
+      uz: "Lazer guruch va qoʻy goʻshtidan qozonda damlangan asl oʻzbek oshi.",
+      ko: "레이저(Lazer) 쌀과 양고기로 카잔에서 지은 정통 우즈베크 플롭입니다.",
+      ru: "Настоящий узбекский плов из риса «Лазер» и баранины, приготовленный в казане.",
+      en: "Authentic Uzbek plov of Lazer rice and lamb, cooked in a kazan.",
+      kk: "«Лазер» күріші мен қой етінен қазанда пісірілген нағыз өзбек палауы.",
+      tg: "Оши аслии ӯзбекӣ аз биринҷи «Лазер» ва гӯшти гӯсфанд, ки дар қозон пухта мешавад.",
+      ky: "«Лазер» күрүчү жана кой этинен казанда бышырылган нукура өзбек палоосу.",
+      zh: "用 Lazer 大米和羊肉在大锅（kazan）中焖制的正宗乌兹别克抓饭。",
+    },
+    price: 11000,
+    photo: photos.namanganOshi,
+    keywords: [...PLOV_WORDS, "namangan", "laser", "lazer", "lamb", "양고기", "抓饭"],
+  },
+  {
+    id: "toy-oshi", // id kept: links and saved favorites still point here
+    category: "plov",
+    name: { uz: "Buyurtma osh", ko: "주문 플롭", ru: "Плов на заказ", en: "Plov to Order", kk: "Тапсырыспен палау", tg: "Оши фармоишӣ", ky: "Буйрутма палоо", zh: "预订抓饭" },
     ingredients: {
       uz: "Guruch, qoʻy goʻshti, sariq sabzi, noʻxat, mayiz, bedana tuxumi",
       ko: "쌀, 양고기, 노란 당근, 병아리콩, 건포도, 메추리알",
@@ -716,52 +792,28 @@ export const dishes: Dish[] = [
       kk: "Күріш, қой еті, сары сәбіз, ноқат, мейіз, бөдене жұмыртқасы",
       tg: "Биринҷ, гӯшти гӯсфанд, сабзии зард, нахӯд, мавиз, тухми бедана",
       ky: "Күрүч, кой эти, сары сабиз, нокот, мейиз, бөдөнө жумурткасы",
+      zh: "大米、羊肉、黄胡萝卜、鹰嘴豆、葡萄干、鹌鹑蛋",
     },
     description: {
-      uz: "Qozonda damlangan Toshkentcha toʻy oshi — yumshoq qoʻy goʻshti va bedana tuxumi bilan.",
-      ko: "카잔에서 지은 타슈켄트식 잔치 플롭으로, 부드러운 양고기와 메추리알을 올렸습니다.",
-      ru: "Праздничный плов по-ташкентски из казана — с нежной бараниной и перепелиным яйцом.",
-      en: "Tashkent-style festive plov cooked in a kazan, crowned with tender lamb and a quail egg.",
-      kk: "Қазанда пісірілген ташкенттік мерекелік палау — үстіне жұмсақ қой еті мен бөдене жұмыртқасы қойылады.",
-      tg: "Оши идонаи тошкандӣ, ки дар қозон пухта мешавад; болояш гӯшти нарми гӯсфанд ва тухми бедана.",
-      ky: "Казанда бышырылган ташкенттик майрамдык палоо — үстүнө жумшак кой эти жана бөдөнө жумуртка коюлат.",
+      uz: "Buyurtma asosida qozonda damlanadigan Toshkentcha osh — yumshoq qoʻy goʻshti va bedana tuxumi bilan.",
+      ko: "주문을 받아 카잔에서 짓는 타슈켄트식 플롭으로, 부드러운 양고기와 메추리알을 올렸습니다.",
+      ru: "Плов по-ташкентски, который готовят в казане на заказ, — с нежной бараниной и перепелиным яйцом.",
+      en: "Tashkent-style plov cooked to order in a kazan, crowned with tender lamb and a quail egg.",
+      kk: "Тапсырыс бойынша қазанда пісірілетін ташкенттік палау — үстіне жұмсақ қой еті мен бөдене жұмыртқасы қойылады.",
+      tg: "Оши тошкандӣ, ки бо фармоиш дар қозон пухта мешавад; болояш гӯшти нарми гӯсфанд ва тухми бедана.",
+      ky: "Буйрутма боюнча казанда бышырылуучу ташкенттик палоо — үстүнө жумшак кой эти жана бөдөнө жумуртка коюлат.",
+      zh: "按订单在大锅中焖制的塔什干风味抓饭，配鲜嫩羊肉和鹌鹑蛋。",
     },
     price: 90000,
-    portion: { uz: "1 kg", ko: "1kg", ru: "1 кг", en: "1 kg", kk: "1 кг", tg: "1 кг", ky: "1 кг" },
+    portion: { uz: "1KG", ko: "1KG", ru: "1KG", en: "1KG", kk: "1KG", tg: "1KG", ky: "1KG", zh: "1KG" },
     photo: photos.toyOshi,
     tags: ["featured"],
-    keywords: [...PLOV_WORDS, "wedding", "tashkent", "toy"],
+    keywords: [...PLOV_WORDS, "order", "buyurtma", "tashkent", "주문"],
   },
   {
-    id: "namangan-oshi",
+    id: "lagan-osh", // id kept: links and saved favorites still point here
     category: "plov",
-    name: { uz: "Namangan oshi", ko: "나망간 플롭", ru: "Наманганский плов", en: "Namangan Plov", kk: "Наманган палауы", tg: "Оши наманганӣ", ky: "Наманган палоосу" },
-    ingredients: {
-      uz: "Lazer guruch, mol goʻshti, sariq sabzi, piyoz, zira",
-      ko: "레이저(Lazer) 쌀, 소고기, 노란 당근, 양파, 커민",
-      ru: "Рис «Лазер», говядина, жёлтая морковь, лук, зира",
-      en: "Lazer rice, beef, yellow carrot, onion, cumin",
-      kk: "«Лазер» күріші, сиыр еті, сары сәбіз, пияз, зире",
-      tg: "Биринҷи «Лазер», гӯшти гов, сабзии зард, пиёз, зира",
-      ky: "«Лазер» күрүчү, уй эти, сары сабиз, пияз, зире",
-    },
-    description: {
-      uz: "Lazer guruch va mol goʻshtidan qozonda damlangan asl Namangan oshi.",
-      ko: "레이저(Lazer) 쌀과 소고기로 카잔에서 지은 정통 나망간 플롭입니다.",
-      ru: "Настоящий наманганский плов из риса «Лазер» и говядины, приготовленный в казане.",
-      en: "Authentic Namangan plov of Lazer rice and beef, cooked in a kazan.",
-      kk: "«Лазер» күріші мен сиыр етінен қазанда пісірілген нағыз наманган палауы.",
-      tg: "Оши аслии наманганӣ аз биринҷи «Лазер» ва гӯшти гов, ки дар қозон пухта мешавад.",
-      ky: "«Лазер» күрүчү жана уй этинен казанда бышырылган нукура наманган палоосу.",
-    },
-    price: 11000,
-    photo: photos.namanganOshi,
-    keywords: [...PLOV_WORDS, "namangan", "laser", "lazer", "beef", "소고기"],
-  },
-  {
-    id: "lagan-osh",
-    category: "plov",
-    name: { uz: "Lagan osh", ko: "라간 플롭", ru: "Плов на лягане", en: "Plov Platter", kk: "Табақтағы палау", tg: "Оши лаганӣ", ky: "Табактагы палоо" },
+    name: { uz: "Toʻy oshi", ko: "잔치 플롭", ru: "Свадебный плов", en: "Wedding Plov", kk: "Той палауы", tg: "Оши тӯй", ky: "Той палоосу", zh: "婚宴抓饭" },
     ingredients: {
       uz: "Guruch, mol goʻshti, sariq sabzi, noʻxat, bedana tuxumi",
       ko: "쌀, 소고기, 노란 당근, 병아리콩, 메추리알",
@@ -770,6 +822,7 @@ export const dishes: Dish[] = [
       kk: "Күріш, сиыр еті, сары сәбіз, ноқат, бөдене жұмыртқалары",
       tg: "Биринҷ, гӯшти гов, сабзии зард, нахӯд, тухми бедана",
       ky: "Күрүч, уй эти, сары сабиз, нокот, бөдөнө жумурткалары",
+      zh: "大米、牛肉、黄胡萝卜、鹰嘴豆、鹌鹑蛋",
     },
     description: {
       uz: "Butun davra uchun katta laganda tortiladigan osh.",
@@ -779,18 +832,19 @@ export const dishes: Dish[] = [
       kk: "Бүкіл дастарқанға арналған үлкен табақта ұсынылатын палау.",
       tg: "Ош дар лагани калон барои тамоми дастурхон пешкаш мешавад.",
       ky: "Бүт дасторкон үчүн чоң табакта берилүүчү палоо.",
+      zh: "盛在大盘（lagan）中、供全桌分享的抓饭。",
     },
     price: 85000,
-    portion: { uz: "1 kg", ko: "1kg", ru: "1 кг", en: "1 kg", kk: "1 кг", tg: "1 кг", ky: "1 кг" },
+    portion: { uz: "1KG", ko: "1KG", ru: "1KG", en: "1KG", kk: "1KG", tg: "1KG", ky: "1KG", zh: "1KG" },
     photo: photos.laganOsh,
-    keywords: [...PLOV_WORDS, "family", "platter", "lagan", "lyagan", "큰 접시"],
+    keywords: [...PLOV_WORDS, "wedding", "toy", "family", "platter", "lagan", "lyagan", "잔치", "큰 접시"],
   },
 
   // ─── Salads (Qatiq (stakanli) from Drinks is also listed here, before the pickles) ────
   {
     id: "achchiq-chuchuk",
     category: "salads",
-    name: { uz: "Achchiq-chuchuk", ko: "아치추크 샐러드", ru: "Ачичук", en: "Tomato & Onion Salad", kk: "Ачичук (қызанақ пен пияз салаты)", tg: "Ачиқ-чучук (салати помидору пиёз)", ky: "Ачичук (помидор жана пияз салаты)" },
+    name: { uz: "Achchiq-chuchuk", ko: "아치추크 샐러드", ru: "Ачичук", en: "Tomato & Onion Salad", kk: "Ачичук (қызанақ пен пияз салаты)", tg: "Ачиқ-чучук (салати помидору пиёз)", ky: "Ачичук (помидор жана пияз салаты)", zh: "番茄洋葱沙拉" },
     ingredients: {
       uz: "Pomidor, shirin piyoz, bodring, achchiq qalampir, rayhon",
       ko: "토마토, 단양파, 오이, 고추, 바질",
@@ -799,6 +853,7 @@ export const dishes: Dish[] = [
       kk: "Қызанақ, тәтті пияз, қияр, ащы бұрыш, райхан",
       tg: "Помидор, пиёзи ширин, бодиринг, қаламфури тунд, райҳон",
       ky: "Помидор, таттуу пияз, бадыраң, ачуу калемпир, райхан",
+      zh: "番茄、甜洋葱、黄瓜、辣椒、罗勒",
     },
     description: {
       uz: "Osh bilan tortiladigan klassik salat — yupqa toʻgʻralgan, sersuv va yangi.",
@@ -808,6 +863,7 @@ export const dishes: Dish[] = [
       kk: "Палаумен бірге ұсынылатын классикалық балғын салат — жұқа туралған, шырынды әрі ашық түсті.",
       tg: "Салати тозаи классикӣ, ки бо палав пешкаш мешавад — тунук буридашуда, сероб ва рангин.",
       ky: "Палоо менен кошо берилүүчү классикалык жаңы салат — ичке тууралган, ширелүү жана ачык түстүү.",
+      zh: "搭配抓饭的经典新鲜沙拉 — 切成薄片，多汁爽口。",
     },
     price: 4500,
     photo: photos.achchiqChuchuk,
@@ -816,7 +872,7 @@ export const dishes: Dish[] = [
   {
     id: "morkovcha",
     category: "salads",
-    name: { uz: "Morkovcha", ko: "고려인 당근 샐러드", ru: "Морковча", en: "Korean-Style Carrot Salad", kk: "Корейше сәбіз", tg: "Сабзии кореягӣ", ky: "Корейче сабиз" },
+    name: { uz: "Morkovcha", ko: "고려인 당근 샐러드", ru: "Морковча", en: "Korean-Style Carrot Salad", kk: "Корейше сәбіз", tg: "Сабзии кореягӣ", ky: "Корейче сабиз", zh: "朝鲜族风味胡萝卜沙拉" },
     ingredients: {
       uz: "Sabzi, sarimsoq, kashnich urugʻi, achchiq qalampir, sirka",
       ko: "당근, 마늘, 고수씨, 고추, 식초",
@@ -825,6 +881,7 @@ export const dishes: Dish[] = [
       kk: "Сәбіз, сарымсақ, кориандр дәні, ащы бұрыш, сірке су",
       tg: "Сабзӣ, сир, тухми кашнич, қаламфури тунд, сирко",
       ky: "Сабиз, сарымсак, кориандр уругу, ачуу калемпир, уксус",
+      zh: "胡萝卜、大蒜、芫荽籽、辣椒、醋",
     },
     description: {
       uz: "Markaziy Osiyoda sevib yeyiladigan nordon-achchiq sabzi salati — koreys diasporasi retsepti.",
@@ -834,6 +891,7 @@ export const dishes: Dish[] = [
       kk: "Бүкіл Орталық Азияда сүйікті қышқылтым маринадталған сәбіз — корё-сарам рецепті.",
       tg: "Сабзии маринадшудаи туршмаза, ки дар тамоми Осиёи Марказӣ дӯстдошта аст — дастури корё-сарам.",
       ky: "Бүткүл Борбордук Азияда сүйүктүү кычкылтым маринаддалган сабиз — корё-сарам рецепти.",
+      zh: "风靡中亚的酸辣腌胡萝卜 — 高丽人（Koryo-saram）的传统做法。",
     },
     price: 3000,
     photo: photos.morkovcha,
@@ -842,7 +900,7 @@ export const dishes: Dish[] = [
   {
     id: "yangi-salat",
     category: "salads",
-    name: { uz: "Yangi (Sveji) salat", ko: "신선한 채소 샐러드", ru: "Свежий салат", en: "Fresh Salad", kk: "Балғын салат", tg: "Салати тоза", ky: "Жаңы салат" },
+    name: { uz: "Yangi (Sveji) salat", ko: "신선한 채소 샐러드", ru: "Свежий салат", en: "Fresh Salad", kk: "Балғын салат", tg: "Салати тоза", ky: "Жаңы салат", zh: "鲜蔬沙拉" },
     ingredients: {
       uz: "Pomidor, bodring, bolgar qalampiri, koʻkat, piyoz",
       ko: "토마토, 오이, 피망, 채소잎, 양파",
@@ -851,6 +909,7 @@ export const dishes: Dish[] = [
       kk: "Қызанақ, қияр, болгар бұрышы, көк шөп, пияз",
       tg: "Помидор, бодиринг, қаламфури булғорӣ, кабудӣ, пиёз",
       ky: "Помидор, бадыраң, болгар калемпири, жашыл чөп, пияз",
+      zh: "番茄、黄瓜、甜椒、绿叶菜、洋葱",
     },
     description: {
       uz: "Yangi sabzavotlardan tayyorlangan yengil salat.",
@@ -860,6 +919,7 @@ export const dishes: Dish[] = [
       kk: "Балғын көкөністерден жасалған жеңіл салат.",
       tg: "Салати сабук аз сабзавоти тоза.",
       ky: "Жаңы жашылчалардан жасалган жеңил салат.",
+      zh: "用新鲜蔬菜做的清爽沙拉。",
     },
     price: 4500,
     photo: photos.yangiSalat,
@@ -868,7 +928,7 @@ export const dishes: Dish[] = [
   {
     id: "oliviya",
     category: "salads",
-    name: { uz: "Oliviya salat", ko: "올리비에 샐러드", ru: "Салат оливье", en: "Olivier Salad", kk: "Оливье салаты", tg: "Салати оливйе", ky: "Оливье салаты" },
+    name: { uz: "Oliviya salat", ko: "올리비에 샐러드", ru: "Салат оливье", en: "Olivier Salad", kk: "Оливье салаты", tg: "Салати оливйе", ky: "Оливье салаты", zh: "奥利维耶沙拉" },
     ingredients: {
       uz: "Kartoshka, sabzi, tuxum, goʻsht, noʻxat, bodring, mayonez",
       ko: "감자, 당근, 달걀, 고기, 완두콩, 오이, 마요네즈",
@@ -877,6 +937,7 @@ export const dishes: Dish[] = [
       kk: "Картоп, сәбіз, жұмыртқа, ет, жасыл бұршақ, тұздалған қияр, майонез",
       tg: "Картошка, сабзӣ, тухм, гӯшт, нахӯди сабз, бодиринги туршӣ, майонез",
       ky: "Картошка, сабиз, жумуртка, эт, жашыл буурчак, туздалган бадыраң, майонез",
+      zh: "土豆、胡萝卜、鸡蛋、肉、豌豆、腌黄瓜、蛋黄酱",
     },
     description: {
       uz: "Mayonez bilan aralashtirilgan anʼanaviy oliviya salati — bayramona taom.",
@@ -886,6 +947,7 @@ export const dishes: Dish[] = [
       kk: "Майонезбен дайындалған классикалық Оливье салаты.",
       tg: "Салати классикии оливйе бо майонез.",
       ky: "Майонез менен даярдалган классикалык Оливье салаты.",
+      zh: "用蛋黄酱拌制的经典奥利维耶沙拉。",
     },
     price: 5500,
     photo: photos.oliviya,
@@ -894,7 +956,7 @@ export const dishes: Dish[] = [
   {
     id: "salyonniy-assorti",
     category: "salads",
-    name: { uz: "Salyonniy assorti", ko: "염장 모둠 (절임 모둠)", ru: "Солёное ассорти", en: "Pickled Assortment", kk: "Тұздалған ассорти", tg: "Ассортии туршӣ", ky: "Туздалган ассорти" },
+    name: { uz: "Salyonniy assorti", ko: "염장 모둠 (절임 모둠)", ru: "Солёное ассорти", en: "Pickled Assortment", kk: "Тұздалған ассорти", tg: "Ассортии туршӣ", ky: "Туздалган ассорти", zh: "什锦腌菜" },
     ingredients: {
       uz: "Tuzlangan bodring, pomidor, karam, qalampir",
       ko: "오이·토마토·양배추·고추 절임",
@@ -903,6 +965,7 @@ export const dishes: Dish[] = [
       kk: "Тұздалған қияр, қызанақ, қырыққабат, бұрыш",
       tg: "Бодиринг, помидор, карам ва қаламфури туршӣ",
       ky: "Туздалган бадыраң, помидор, капуста, калемпир",
+      zh: "腌黄瓜、番茄、卷心菜、辣椒",
     },
     description: {
       uz: "Turli xil tuzlangan sabzavotlar toʻplami — bir laganda tortiladi.",
@@ -912,6 +975,7 @@ export const dishes: Dish[] = [
       kk: "Бір табақтағы түрлі тұздалған көкөністердің ассортиі.",
       tg: "Ассортии сабзавоти гуногуни туршӣ дар як табақ.",
       ky: "Бир табактагы ар кандай туздалган жашылчалардын ассортиси.",
+      zh: "一盘多种腌制蔬菜的拼盘。",
     },
     price: 4500,
     photo: photos.salyonniyAssorti,
@@ -920,7 +984,7 @@ export const dishes: Dish[] = [
   {
     id: "tuzlangan-bodring",
     category: "salads",
-    name: { uz: "Tuzlangan bodring", ko: "오이 절임", ru: "Солёные огурцы", en: "Pickled Cucumbers", kk: "Тұздалған қияр", tg: "Бодиринги туршӣ", ky: "Туздалган бадыраң" },
+    name: { uz: "Tuzlangan bodring", ko: "오이 절임", ru: "Солёные огурцы", en: "Pickled Cucumbers", kk: "Тұздалған қияр", tg: "Бодиринги туршӣ", ky: "Туздалган бадыраң", zh: "腌黄瓜" },
     ingredients: {
       uz: "Tuzlangan bodring, sarimsoq, koʻkat",
       ko: "오이 절임, 마늘, 허브",
@@ -929,6 +993,7 @@ export const dishes: Dish[] = [
       kk: "Тұздалған қияр, сарымсақ, көк шөп",
       tg: "Бодиринги туршӣ, сир, кабудӣ",
       ky: "Туздалган бадыраң, сарымсак, жашыл чөп",
+      zh: "腌黄瓜、大蒜、香草",
     },
     description: {
       uz: "Bir laganda tortiladigan shoʻr-nordon tuzlangan bodring.",
@@ -938,6 +1003,7 @@ export const dishes: Dish[] = [
       kk: "Бір тәрелке қышқылтым тұздалған қияр.",
       tg: "Як табақча бодиринги туршии туршмаза.",
       ky: "Бир тарелка кычкылтым туздалган бадыраң.",
+      zh: "一盘酸爽的腌黄瓜。",
     },
     price: 4500,
     photo: photos.tuzlanganBodring,
@@ -948,7 +1014,7 @@ export const dishes: Dish[] = [
   {
     id: "tandir-non",
     category: "bread",
-    name: { uz: "Tandir non", ko: "탄디르 논", ru: "Тандырная лепёшка", en: "Tandoor Bread", kk: "Тандыр нан", tg: "Нони танӯрӣ", ky: "Тандыр нан" },
+    name: { uz: "Tandir non", ko: "탄디르 논", ru: "Тандырная лепёшка", en: "Tandoor Bread", kk: "Тандыр нан", tg: "Нони танӯрӣ", ky: "Тандыр нан", zh: "馕坑馕" },
     ingredients: {
       uz: "Bugʻdoy uni, xamirturush, kunjut, sedana",
       ko: "밀가루, 효모, 참깨, 니겔라 씨",
@@ -957,6 +1023,7 @@ export const dishes: Dish[] = [
       kk: "Бидай ұны, ашытқы, күнжіт, қара седана",
       tg: "Орди гандум, хамирмоя, кунҷид, сиёҳдона",
       ky: "Буудай ун, ачыткы, кунжут, сейдана",
+      zh: "小麦粉、酵母、芝麻、黑种草籽",
     },
     description: {
       uz: "Loy tandirda yopiladigan dumaloq oʻzbek noni — qobigʻi qarsildoq, oʻrtasi yumshoq.",
@@ -966,6 +1033,7 @@ export const dishes: Dish[] = [
       kk: "Тандыр қабырғасында пісірілген дөңгелек өзбек наны — қабығы қытырлақ, іші жұмсақ.",
       tg: "Нони мудаввари ӯзбекӣ, ки ба девори танӯр часпонда пухта мешавад — пӯсташ қарсос, мағзаш нарм.",
       ky: "Тандырдын дубалында бышырылган тегерек өзбек наны — сырты кытырак, ичи жумшак.",
+      zh: "贴在泥制馕坑壁上烤成的乌兹别克圆馕 — 外皮酥脆，内里松软。",
     },
     price: 3500,
     photo: photos.tandirNon,
@@ -974,7 +1042,7 @@ export const dishes: Dish[] = [
   {
     id: "duxovka-non",
     category: "bread",
-    name: { uz: "Duxovka non", ko: "오븐 논", ru: "Лепёшка из духовки", en: "Oven-Baked Bread", kk: "Пеште піскен нан", tg: "Нони духовкагӣ", ky: "Меште бышкан нан" },
+    name: { uz: "Duxovka non", ko: "오븐 논", ru: "Лепёшка из духовки", en: "Oven-Baked Bread", kk: "Пеште піскен нан", tg: "Нони духовкагӣ", ky: "Меште бышкан нан", zh: "烤箱馕" },
     ingredients: {
       uz: "Bugʻdoy uni, xamirturush, kunjut, sedana",
       ko: "밀가루, 효모, 참깨, 니겔라 씨",
@@ -983,6 +1051,7 @@ export const dishes: Dish[] = [
       kk: "Бидай ұны, ашытқы, күнжіт, қара седана",
       tg: "Орди гандум, хамирмоя, кунҷид, сиёҳдона",
       ky: "Буудай ун, ачыткы, кунжут, сейдана",
+      zh: "小麦粉、酵母、芝麻、黑种草籽",
     },
     description: {
       uz: "Duxovkada yopilgan yumshoq va xushboʻy non.",
@@ -992,6 +1061,7 @@ export const dishes: Dish[] = [
       kk: "Пеште пісірілген жұмсақ әрі хош иісті нан.",
       tg: "Нони нарм ва хушбӯй, ки дар духовка пухта шудааст.",
       ky: "Меште бышырылган жумшак жана жыпар жыттуу нан.",
+      zh: "用烤箱烤制的松软香馕。",
     },
     price: 3500,
     photo: photos.duxovkaNon,
@@ -1000,7 +1070,7 @@ export const dishes: Dish[] = [
   {
     id: "non-yarimta",
     category: "bread",
-    name: { uz: "Non (yarimta)", ko: "논 (반 개)", ru: "Лепёшка (половинка)", en: "Bread (Half)", kk: "Нан (жартысы)", tg: "Нон (нисфа)", ky: "Нан (жарымы)" },
+    name: { uz: "Non (yarimta)", ko: "논 (반 개)", ru: "Лепёшка (половинка)", en: "Bread (Half)", kk: "Нан (жартысы)", tg: "Нон (нисфа)", ky: "Нан (жарымы)", zh: "馕（半个）" },
     ingredients: {
       uz: "Bugʻdoy uni, xamirturush, kunjut, sedana",
       ko: "밀가루, 효모, 참깨, 니겔라 씨",
@@ -1009,6 +1079,7 @@ export const dishes: Dish[] = [
       kk: "Бидай ұны, ашытқы, күнжіт, қара седана",
       tg: "Орди гандум, хамирмоя, кунҷид, сиёҳдона",
       ky: "Буудай ун, ачыткы, кунжут, сейдана",
+      zh: "小麦粉、酵母、芝麻、黑种草籽",
     },
     description: {
       uz: "Tandirda yopilgan yangi non — yarimta qilib beriladi.",
@@ -1018,6 +1089,7 @@ export const dishes: Dish[] = [
       kk: "Жаңа піскен тандыр наны, жартысы ұсынылады.",
       tg: "Нони тозаи танӯрӣ, нисфи нон пешкаш мешавад.",
       ky: "Жаңы бышкан тандыр наны, жарымы берилет.",
+      zh: "新鲜的馕坑馕，半个。",
     },
     price: 2000,
     photo: photos.nonYarimta,
@@ -1026,7 +1098,7 @@ export const dishes: Dish[] = [
   {
     id: "chorak-non",
     category: "bread",
-    name: { uz: "Chorak non", ko: "논 (4분의 1)", ru: "Лепёшка (четвертинка)", en: "Bread (Quarter)", kk: "Нан (ширегі)", tg: "Нон (чоряк)", ky: "Нан (чейреги)" },
+    name: { uz: "Chorak non", ko: "논 (4분의 1)", ru: "Лепёшка (четвертинка)", en: "Bread (Quarter)", kk: "Нан (ширегі)", tg: "Нон (чоряк)", ky: "Нан (чейреги)", zh: "馕（四分之一）" },
     ingredients: {
       uz: "Bugʻdoy uni, xamirturush, kunjut, sedana",
       ko: "밀가루, 효모, 참깨, 니겔라 씨",
@@ -1035,6 +1107,7 @@ export const dishes: Dish[] = [
       kk: "Бидай ұны, ашытқы, күнжіт, қара седана",
       tg: "Орди гандум, хамирмоя, кунҷид, сиёҳдона",
       ky: "Буудай ун, ачыткы, кунжут, сейдана",
+      zh: "小麦粉、酵母、芝麻、黑种草籽",
     },
     description: {
       uz: "Tandirda yopilgan yangi non — chorak (toʻrtdan bir) qilib beriladi.",
@@ -1044,6 +1117,7 @@ export const dishes: Dish[] = [
       kk: "Жаңа піскен тандыр наны, ширегі ұсынылады.",
       tg: "Нони тозаи танӯрӣ, чоряки нон пешкаш мешавад.",
       ky: "Жаңы бышкан тандыр наны, чейреги берилет.",
+      zh: "新鲜的馕坑馕，四分之一个。",
     },
     price: 1000,
     photo: photos.chorakNon,
@@ -1052,7 +1126,7 @@ export const dishes: Dish[] = [
   {
     id: "patir",
     category: "bread",
-    name: { uz: "Patir", ko: "파티르", ru: "Патыр", en: "Patir Bread", kk: "Пәтір нан", tg: "Фатир", ky: "Патир нан" },
+    name: { uz: "Patir", ko: "파티르", ru: "Патыр", en: "Patir Bread", kk: "Пәтір нан", tg: "Фатир", ky: "Патир нан", zh: "帕提尔千层馕" },
     ingredients: {
       uz: "Un, sut, sariyogʻ, kunjut",
       ko: "밀가루, 우유, 버터, 참깨",
@@ -1061,6 +1135,7 @@ export const dishes: Dish[] = [
       kk: "Ұн, сүт, сары май, күнжіт",
       tg: "Орд, шир, равғани маска, кунҷид",
       ky: "Ун, сүт, сары май, кунжут",
+      zh: "面粉、牛奶、黄油、芝麻",
     },
     description: {
       uz: "Sut va sariyogʻ qoʻshib tayyorlanadigan qatlamli, mayin patir — tandirda yopiladi.",
@@ -1070,6 +1145,7 @@ export const dishes: Dish[] = [
       kk: "Сүт пен сары маймен иленген, тандырда пісірілген майлы, қат-қат нан.",
       tg: "Нони равғанин ва қабат-қабат бо шир ва равғани маска, ки дар танӯр пухта мешавад.",
       ky: "Сүт жана сары май менен жуурулган, тандырда бышырылган майлуу, катмар нан.",
+      zh: "用牛奶和黄油做成的酥香千层馕，在馕坑中烤制。",
     },
     price: 5500,
     photo: photos.patir,
@@ -1086,6 +1162,7 @@ export const dishes: Dish[] = [
       kk: "Пеште піскен самса — тауық еті",
       tg: "Самбӯсаи духовкагӣ — мурғ",
       ky: "Меш самса — тоок эти",
+      zh: "烤箱烤包子 — 鸡肉",
     },
     ingredients: {
       uz: "Qatlama xamir, tovuq goʻshti, piyoz, ziravorlar",
@@ -1095,6 +1172,7 @@ export const dishes: Dish[] = [
       kk: "Қатпарлы қамыр, тауық еті, пияз, дәмдеуіштер",
       tg: "Хамири қабат-қабат, гӯшти мурғ, пиёз, ҳанут",
       ky: "Катмар камыр, тоок эти, пияз, татымалдар",
+      zh: "千层酥皮、鸡肉、洋葱、香料",
     },
     description: {
       uz: "Duxovkada pishirilgan qatlama somsa, tovuq goʻshti va piyoz bilan.",
@@ -1104,6 +1182,7 @@ export const dishes: Dish[] = [
       kk: "Тауық еті мен пияз салынып, пеште пісірілген қатпарлы самса.",
       tg: "Самбӯсаи қабат-қабати духовкагӣ бо гӯшти мурғ ва пиёз.",
       ky: "Тоок эти жана пияз салынып, меште бышырылган катмар самса.",
+      zh: "烤箱烤制的酥皮烤包子，鸡肉洋葱馅。",
     },
     price: 3000,
     photo: photos.duxovkaSomsaTovuq,
@@ -1120,6 +1199,7 @@ export const dishes: Dish[] = [
       kk: "Пеште піскен самса — сиыр еті",
       tg: "Самбӯсаи духовкагӣ — гӯшти гов",
       ky: "Меш самса — уй эти",
+      zh: "烤箱烤包子 — 牛肉",
     },
     ingredients: {
       uz: "Qatlama xamir, mol goʻshti, piyoz, zira",
@@ -1129,6 +1209,7 @@ export const dishes: Dish[] = [
       kk: "Қатпарлы қамыр, сиыр еті, пияз, зире",
       tg: "Хамири қабат-қабат, гӯшти гов, пиёз, зира",
       ky: "Катмар камыр, уй эти, пияз, зире",
+      zh: "千层酥皮、牛肉、洋葱、孜然",
     },
     description: {
       uz: "Duxovkada pishirilgan qatlama somsa, mol goʻshti va piyoz bilan.",
@@ -1138,6 +1219,7 @@ export const dishes: Dish[] = [
       kk: "Сиыр еті мен пияз салынып, пеште пісірілген қатпарлы самса.",
       tg: "Самбӯсаи қабат-қабати духовкагӣ бо гӯшти гов ва пиёз.",
       ky: "Уй эти жана пияз салынып, меште бышырылган катмар самса.",
+      zh: "烤箱烤制的酥皮烤包子，牛肉洋葱馅。",
     },
     price: 3500,
     photo: photos.duxovkaSomsaMol,
@@ -1154,6 +1236,7 @@ export const dishes: Dish[] = [
       kk: "Тандыр самса — тауық еті",
       tg: "Самбӯсаи танӯрӣ — мурғ",
       ky: "Тандыр самса — тоок эти",
+      zh: "馕坑烤包子 — 鸡肉",
     },
     ingredients: {
       uz: "Xamir, tovuq goʻshti, piyoz, kunjut",
@@ -1163,6 +1246,7 @@ export const dishes: Dish[] = [
       kk: "Қамыр, тауық еті, пияз, күнжіт",
       tg: "Хамир, гӯшти мурғ, пиёз, кунҷид",
       ky: "Камыр, тоок эти, пияз, кунжут",
+      zh: "面皮、鸡肉、洋葱、芝麻",
     },
     description: {
       uz: "Tandirda yopilgan somsa, tovuq goʻshti va piyoz bilan.",
@@ -1172,6 +1256,7 @@ export const dishes: Dish[] = [
       kk: "Тауық еті мен пияз салынып, тандырда пісірілген самса.",
       tg: "Самбӯсаи танӯрӣ бо гӯшти мурғ ва пиёз.",
       ky: "Тоок эти жана пияз салынып, тандырда бышырылган самса.",
+      zh: "在馕坑中烤制的烤包子，鸡肉洋葱馅。",
     },
     price: 3500,
     photo: photos.tandirSomsaTovuq,
@@ -1188,6 +1273,7 @@ export const dishes: Dish[] = [
       kk: "Тандыр самса — сиыр еті",
       tg: "Самбӯсаи танӯрӣ — гӯшти гов",
       ky: "Тандыр самса — уй эти",
+      zh: "馕坑烤包子 — 牛肉",
     },
     ingredients: {
       uz: "Xamir, mol goʻshti, piyoz, zira, kunjut",
@@ -1197,6 +1283,7 @@ export const dishes: Dish[] = [
       kk: "Қамыр, сиыр еті, пияз, зире, күнжіт",
       tg: "Хамир, гӯшти гов, пиёз, зира, кунҷид",
       ky: "Камыр, уй эти, пияз, зире, кунжут",
+      zh: "面皮、牛肉、洋葱、孜然、芝麻",
     },
     description: {
       uz: "Tandirda yopilgan somsa, sersuv mol goʻshti va piyoz bilan.",
@@ -1206,6 +1293,7 @@ export const dishes: Dish[] = [
       kk: "Шырынды сиыр еті мен пияз салынып, тандырда пісірілген самса.",
       tg: "Самбӯсаи танӯрӣ бо гӯшти серобии гов ва пиёз.",
       ky: "Ширелүү уй эти жана пияз салынып, тандырда бышырылган самса.",
+      zh: "在馕坑中烤制的烤包子，多汁牛肉洋葱馅。",
     },
     price: 4000,
     photo: photos.tandirSomsaMol,
@@ -1215,7 +1303,7 @@ export const dishes: Dish[] = [
   {
     id: "cheburek",
     category: "bread",
-    name: { uz: "Cheburek", ko: "체부레키", ru: "Чебурек", en: "Cheburek", kk: "Шебұрек", tg: "Чебурек", ky: "Чебурек" },
+    name: { uz: "Cheburek", ko: "체부레키", ru: "Чебурек", en: "Cheburek", kk: "Шебұрек", tg: "Чебурек", ky: "Чебурек", zh: "契布列克（炸肉饼）" },
     ingredients: {
       uz: "Yupqa xamir, goʻsht qiymasi, piyoz",
       ko: "얇은 반죽, 다진 고기, 양파",
@@ -1224,6 +1312,7 @@ export const dishes: Dish[] = [
       kk: "Жұқа қамыр, тартылған ет, пияз",
       tg: "Хамири тунук, қийма, пиёз",
       ky: "Жука камыр, фарш, пияз",
+      zh: "薄面皮、肉末、洋葱",
     },
     description: {
       uz: "Sersuv goʻsht qiymasi solingan, qarsildoq qilib qovurilgan yarim oy shaklidagi pishiriq.",
@@ -1233,6 +1322,7 @@ export const dishes: Dish[] = [
       kk: "Ішіне шырынды ет салынған, майға қуырылған қытырлақ жарты ай пішінді тоқаш.",
       tg: "Пирожкии қарсоси нимдоирашакл, ки дар равған бирён шудааст, бо қиймаи сероб.",
       ky: "Ичине ширелүү эт салынган, майга куурулган кытырак жарым ай формасындагы токоч.",
+      zh: "酥脆的半月形炸馅饼，肉馅多汁。",
     },
     price: 2500,
     photo: photos.cheburek,
@@ -1241,7 +1331,7 @@ export const dishes: Dish[] = [
   {
     id: "perashki",
     category: "bread",
-    name: { uz: "Perashki", ko: "피로시키", ru: "Пирожки", en: "Pirozhki", kk: "Бәліш (пирожки)", tg: "Пирожки", ky: "Пирожки" },
+    name: { uz: "Perashki", ko: "피로시키", ru: "Пирожки", en: "Pirozhki", kk: "Бәліш (пирожки)", tg: "Пирожки", ky: "Пирожки", zh: "皮罗什基（小馅饼）" },
     ingredients: {
       uz: "Yumshoq xamir, sho‘r qiyma",
       ko: "부드러운 반죽, 짭짤한 속",
@@ -1250,6 +1340,7 @@ export const dishes: Dish[] = [
       kk: "Жұмсақ қамыр, тұзды салма",
       tg: "Хамири нарм, дарунии намакин",
       ky: "Жумшак камыр, туздуу ич",
+      zh: "松软面团、咸味馅料",
     },
     description: {
       uz: "Ichiga sho‘r qiyma solingan kichik yumshoq pishiriqlar.",
@@ -1259,6 +1350,7 @@ export const dishes: Dish[] = [
       kk: "Ішіне тұзды салма салынған шағын жұмсақ бәліштер.",
       tg: "Кулчақандҳои хурди нарм бо дарунии намакин.",
       ky: "Ичине туздуу ич салынган кичинекей жумшак токочтор.",
+      zh: "带咸味馅料的松软小面包。",
     },
     price: 2000,
     photo: photos.perashki,
@@ -1269,7 +1361,7 @@ export const dishes: Dish[] = [
   {
     id: "paxlava",
     category: "desserts",
-    name: { uz: "Paxlava", ko: "파흘라바", ru: "Пахлава", en: "Pakhlava", kk: "Пахлава", tg: "Пахлава", ky: "Пахлава" },
+    name: { uz: "Paxlava", ko: "파흘라바", ru: "Пахлава", en: "Pakhlava", kk: "Пахлава", tg: "Пахлава", ky: "Пахлава", zh: "果仁蜜饼（Pakhlava）" },
     ingredients: {
       uz: "Yupqa xamir qatlamlari, yongʻoq, asal, sariyogʻ",
       ko: "얇은 페이스트리, 호두, 꿀, 버터",
@@ -1278,6 +1370,7 @@ export const dishes: Dish[] = [
       kk: "Жұқа қамыр қабаттары, грек жаңғағы, бал, сары май",
       tg: "Қабатҳои тунуки хамир, чормағз, асал, равғани маска",
       ky: "Жука камыр катмарлары, грек жаңгагы, бал, сары май",
+      zh: "薄酥皮、核桃、蜂蜜、黄油",
     },
     description: {
       uz: "Romb shaklida kesilgan, yongʻoqli va asal sharbatiga botirilgan qatlamli shirinlik.",
@@ -1287,6 +1380,7 @@ export const dishes: Dish[] = [
       kk: "Ромб пішінді қамыр мен жаңғақ қабаттары, бал шәрбатына сіңірілген.",
       tg: "Қабатҳои хамир ва чормағз, ки ромбшакл бурида, дар шарбати асал тар карда шудаанд.",
       ky: "Ромб формасында кесилген камыр жана жаңгак катмарлары, бал шербетине чыланган.",
+      zh: "切成菱形的酥皮核桃层，浸透蜂蜜糖浆。",
     },
     price: 3500,
     photo: photos.paxlava,
@@ -1295,7 +1389,7 @@ export const dishes: Dish[] = [
   {
     id: "medovik",
     category: "desserts",
-    name: { uz: "Medovik", ko: "메도빅", ru: "Медовик", en: "Honey Cake", kk: "Медовик (балды торт)", tg: "Медовик (торти асалӣ)", ky: "Медовик (бал торту)" },
+    name: { uz: "Medovik", ko: "메도빅", ru: "Медовик", en: "Honey Cake", kk: "Медовик (балды торт)", tg: "Медовик (торти асалӣ)", ky: "Медовик (бал торту)", zh: "蜂蜜蛋糕" },
     ingredients: {
       uz: "Asalli korj, smetana kremi, yongʻoq",
       ko: "꿀 시트, 사워크림, 호두",
@@ -1304,6 +1398,7 @@ export const dishes: Dish[] = [
       kk: "Балды қабаттар, қаймақ кремі, грек жаңғағы",
       tg: "Қабатҳои асалӣ, креми қаймоқӣ, чормағз",
       ky: "Балдуу катмарлар, каймак креми, грек жаңгагы",
+      zh: "蜂蜜蛋糕层、酸奶油霜、核桃",
     },
     description: {
       uz: "Asalli yupqa korjlar yengil smetanali krem bilan qatlanadi.",
@@ -1313,6 +1408,7 @@ export const dishes: Dish[] = [
       kk: "Жеңіл қаймақ кремімен қабатталған нәзік балды торт.",
       tg: "Торти нозуки асалӣ бо креми сабуки қаймоқӣ.",
       ky: "Жеңил каймак креми менен катмарланган назик бал торту.",
+      zh: "细腻的蜂蜜蛋糕层，夹着轻盈的酸奶油霜。",
     },
     price: 5000,
     photo: photos.medovik,
@@ -1321,7 +1417,7 @@ export const dishes: Dish[] = [
   {
     id: "napoleon",
     category: "desserts",
-    name: { uz: "Napoleon torti", ko: "나폴레옹 케이크", ru: "Торт «Наполеон»", en: "Napoleon Cake", kk: "«Наполеон» торты", tg: "Торти «Наполеон»", ky: "«Наполеон» торту" },
+    name: { uz: "Napoleon torti", ko: "나폴레옹 케이크", ru: "Торт «Наполеон»", en: "Napoleon Cake", kk: "«Наполеон» торты", tg: "Торти «Наполеон»", ky: "«Наполеон» торту", zh: "拿破仑蛋糕" },
     ingredients: {
       uz: "Qatlama xamir korjlari, qaymoqli krem",
       ko: "페이스트리 시트, 커스터드 크림",
@@ -1330,6 +1426,7 @@ export const dishes: Dish[] = [
       kk: "Қатпарлы қамыр қабаттары, қайнатпа крем",
       tg: "Қабатҳои хамири қабат-қабат, креми ҷӯшонида",
       ky: "Катмар камыр катмарлары, кайнатма крем",
+      zh: "千层酥皮、卡仕达奶油",
     },
     description: {
       uz: "Yupqa qarsildoq qatlamlar va mayin qaymoqli krem.",
@@ -1339,6 +1436,7 @@ export const dishes: Dish[] = [
       kk: "Қытырлақ қатпарлы қамырдың жұқа қабаттары мен майда қайнатпа крем.",
       tg: "Қабатҳои тунуки хамири қарсос бо креми ҷӯшонидаи мулоим.",
       ky: "Кытырак катмар камырдын ичке катмарлары жана жумшак кайнатма крем.",
+      zh: "薄脆的千层酥皮夹着顺滑的卡仕达奶油。",
     },
     price: 5000,
     photo: photos.napoleon,
@@ -1347,7 +1445,7 @@ export const dishes: Dish[] = [
   {
     id: "shokoladli-tort",
     category: "desserts",
-    name: { uz: "Shokoladli tort", ko: "초콜릿 케이크", ru: "Шоколадный торт", en: "Chocolate Cake", kk: "Шоколад торты", tg: "Торти шоколадӣ", ky: "Шоколад торту" },
+    name: { uz: "Shokoladli tort", ko: "초콜릿 케이크", ru: "Шоколадный торт", en: "Chocolate Cake", kk: "Шоколад торты", tg: "Торти шоколадӣ", ky: "Шоколад торту", zh: "巧克力蛋糕" },
     ingredients: {
       uz: "Shokoladli biskvit, shokoladli krem",
       ko: "초콜릿 스펀지, 초콜릿 크림",
@@ -1356,6 +1454,7 @@ export const dishes: Dish[] = [
       kk: "Шоколадты бисквит, шоколад кремі",
       tg: "Бисквити шоколадӣ, креми шоколадӣ",
       ky: "Шоколаддуу бисквит, шоколад креми",
+      zh: "巧克力蛋糕胚、巧克力奶油",
     },
     description: {
       uz: "Shokoladli krem bilan qatlangan mayin shokoladli biskvit.",
@@ -1365,6 +1464,7 @@ export const dishes: Dish[] = [
       kk: "Шоколад кремімен қабатталған қою шоколадты бисквит.",
       tg: "Бисквити пурмазаи шоколадӣ бо креми шоколадӣ.",
       ky: "Шоколад креми менен катмарланган коюу шоколаддуу бисквит.",
+      zh: "浓郁的巧克力蛋糕胚夹着巧克力奶油。",
     },
     price: 5000,
     photo: photos.shokoladliTort,
@@ -1373,35 +1473,65 @@ export const dishes: Dish[] = [
 
   // ─── Drinks ──────────────────────────────────────────────────────────
   {
-    id: "choy",
+    id: "kok-choy",
     category: "drinks",
-    name: { uz: "Choy", ko: "차 (포트)", ru: "Чай (чайник)", en: "Tea Pot", kk: "Шай (шәйнек)", tg: "Чой (чойник)", ky: "Чай (чайнек)" },
+    name: { uz: "Koʻk choy", ko: "녹차", ru: "Зелёный чай", en: "Green Tea", kk: "Көк шай", tg: "Чойи кабуд", ky: "Көк чай", zh: "绿茶" },
     ingredients: {
-      uz: "Koʻk yoki qora choy",
-      ko: "녹차 또는 홍차",
-      ru: "Зелёный или чёрный чай",
-      en: "Green or black tea",
-      kk: "Көк немесе қара шай",
-      tg: "Чойи кабуд ё сиёҳ",
-      ky: "Көк же кара чай",
+      uz: "Koʻk choy",
+      ko: "녹차",
+      ru: "Зелёный чай",
+      en: "Green tea",
+      kk: "Көк шай",
+      tg: "Чойи кабуд",
+      ky: "Көк чай",
+      zh: "绿茶",
     },
     description: {
-      uz: "Piyolaga quyib ichiladigan anʼanaviy choynakdagi choy — dasturxonning ajralmas qismi.",
-      ko: "전통 찻주전자(초이나크)에 담아 피알라 잔에 따라 마시는 우즈베크식 차입니다.",
-      ru: "Чай в традиционном чайнике, который разливают по пиалам, — неизменная часть дастархана.",
-      en: "A traditional choynak pot of tea, poured into piala bowls — the Uzbek way to end a meal.",
-      kk: "Кесеге құйылатын дәстүрлі шәйнек шай — өзбекше ас мәзірін аяқтау.",
-      tg: "Чойники анъанавии чой, ки ба пиёла рехта мешавад — анҷоми хӯрок ба таври ӯзбекӣ.",
-      ky: "Чыныга куюлуучу салттуу чайнек чай — өзбекче тамакты аяктоо.",
+      uz: "Piyolaga quyib ichiladigan anʼanaviy choynakdagi koʻk choy — dasturxonning ajralmas qismi.",
+      ko: "전통 찻주전자(초이나크)에 담아 피알라 잔에 따라 마시는 우즈베크식 녹차입니다.",
+      ru: "Зелёный чай в традиционном чайнике, который разливают по пиалам, — неизменная часть дастархана.",
+      en: "Green tea in a traditional choynak pot, poured into piala bowls — the Uzbek way to end a meal.",
+      kk: "Кесеге құйылатын дәстүрлі шәйнектегі көк шай — өзбекше ас мәзірін аяқтау.",
+      tg: "Чойи кабуд дар чойники анъанавӣ, ки ба пиёла рехта мешавад — анҷоми хӯрок ба таври ӯзбекӣ.",
+      ky: "Чыныга куюлуучу салттуу чайнектеги көк чай — өзбекче тамакты аяктоо.",
+      zh: "用传统茶壶盛装、倒入小茶碗（piala）饮用的绿茶 — 乌兹别克人饭后的传统。",
     },
     price: 1000,
     photo: photos.choy,
-    keywords: ["tea", "chai", "choy", "chay", "green tea", "black tea", "녹차", "홍차"],
+    keywords: ["tea", "chai", "choy", "chay", "green tea", "kok choy", "zelyoniy", "녹차", "绿茶"],
+  },
+  {
+    id: "qora-choy",
+    category: "drinks",
+    name: { uz: "Qora choy", ko: "홍차", ru: "Чёрный чай", en: "Black Tea", kk: "Қара шай", tg: "Чойи сиёҳ", ky: "Кара чай", zh: "红茶" },
+    ingredients: {
+      uz: "Qora choy",
+      ko: "홍차",
+      ru: "Чёрный чай",
+      en: "Black tea",
+      kk: "Қара шай",
+      tg: "Чойи сиёҳ",
+      ky: "Кара чай",
+      zh: "红茶",
+    },
+    description: {
+      uz: "Piyolaga quyib ichiladigan anʼanaviy choynakdagi qora choy — dasturxonning ajralmas qismi.",
+      ko: "전통 찻주전자(초이나크)에 담아 피알라 잔에 따라 마시는 우즈베크식 홍차입니다.",
+      ru: "Чёрный чай в традиционном чайнике, который разливают по пиалам, — неизменная часть дастархана.",
+      en: "Black tea in a traditional choynak pot, poured into piala bowls — the Uzbek way to end a meal.",
+      kk: "Кесеге құйылатын дәстүрлі шәйнектегі қара шай — өзбекше ас мәзірін аяқтау.",
+      tg: "Чойи сиёҳ дар чойники анъанавӣ, ки ба пиёла рехта мешавад — анҷоми хӯрок ба таври ӯзбекӣ.",
+      ky: "Чыныга куюлуучу салттуу чайнектеги кара чай — өзбекче тамакты аяктоо.",
+      zh: "用传统茶壶盛装、倒入小茶碗（piala）饮用的红茶 — 乌兹别克人饭后的传统。",
+    },
+    price: 1000,
+    photo: photos.choy,
+    keywords: ["tea", "chai", "choy", "chay", "black tea", "qora choy", "chorniy", "홍차", "红茶"],
   },
   {
     id: "limon-choy",
     category: "drinks",
-    name: { uz: "Limon choy", ko: "레몬 홍차", ru: "Чай с лимоном", en: "Lemon Tea", kk: "Лимонды шай", tg: "Чой бо лимӯ", ky: "Лимон чай" },
+    name: { uz: "Limon choy", ko: "레몬 홍차", ru: "Чай с лимоном", en: "Lemon Tea", kk: "Лимонды шай", tg: "Чой бо лимӯ", ky: "Лимон чай", zh: "柠檬茶" },
     ingredients: {
       uz: "Qora choy, limon",
       ko: "홍차, 레몬",
@@ -1410,6 +1540,7 @@ export const dishes: Dish[] = [
       kk: "Қара шай, лимон",
       tg: "Чойи сиёҳ, лимӯ",
       ky: "Кара чай, лимон",
+      zh: "红茶、柠檬",
     },
     description: {
       uz: "Limon boʻlakchalari solingan issiq qora choy.",
@@ -1419,6 +1550,7 @@ export const dishes: Dish[] = [
       kk: "Лимон тілімдері салынған ыстық қара шай.",
       tg: "Чойи сиёҳи гарм бо пораҳои лимӯ.",
       ky: "Лимон тилимдери салынган ысык кара чай.",
+      zh: "热红茶配柠檬片。",
     },
     price: 2500,
     photo: photos.limonChoy,
@@ -1427,7 +1559,7 @@ export const dishes: Dish[] = [
   {
     id: "sutli-choy",
     category: "drinks",
-    name: { uz: "Sutli choy", ko: "밀크티", ru: "Чай с молоком", en: "Milk Tea", kk: "Сүтті шай", tg: "Чой бо шир", ky: "Сүттүү чай" },
+    name: { uz: "Sutli choy", ko: "밀크티", ru: "Чай с молоком", en: "Milk Tea", kk: "Сүтті шай", tg: "Чой бо шир", ky: "Сүттүү чай", zh: "奶茶" },
     ingredients: {
       uz: "Choy, sut",
       ko: "차, 우유",
@@ -1436,6 +1568,7 @@ export const dishes: Dish[] = [
       kk: "Шай, сүт",
       tg: "Чой, шир",
       ky: "Чай, сүт",
+      zh: "茶、牛奶",
     },
     description: {
       uz: "Sut qoʻshib damlangan issiq choy.",
@@ -1445,6 +1578,7 @@ export const dishes: Dish[] = [
       kk: "Сүтпен демделген ыстық шай.",
       tg: "Чойи гарм, ки бо шир дам карда шудааст.",
       ky: "Сүт менен демделген ысык чай.",
+      zh: "用牛奶煮的热茶。",
     },
     price: 4000,
     photo: photos.sutliChoy,
@@ -1453,7 +1587,7 @@ export const dishes: Dish[] = [
   {
     id: "ayron",
     category: "drinks",
-    name: { uz: "Ayron", ko: "아이란", ru: "Айран", en: "Ayran", kk: "Айран", tg: "Айрон", ky: "Айран" },
+    name: { uz: "Ayron", ko: "아이란", ru: "Айран", en: "Ayran", kk: "Айран", tg: "Айрон", ky: "Айран", zh: "艾兰酸奶饮" },
     ingredients: {
       uz: "Sovuq qatiq, suv, tuz, yalpiz",
       ko: "차가운 요거트, 물, 소금, 민트",
@@ -1462,6 +1596,7 @@ export const dishes: Dish[] = [
       kk: "Салқын қатық, су, тұз, жалбыз",
       tg: "Қатиқи хунук, об, намак, наъно",
       ky: "Муздак катык, суу, туз, жалбыз",
+      zh: "冰酸奶、水、盐、薄荷",
     },
     description: {
       uz: "Tetiklashtiruvchi sovuq ayron — kabob bilan juda mos.",
@@ -1471,6 +1606,7 @@ export const dishes: Dish[] = [
       kk: "Сергітетін тұзды қатық сусыны — шашлыққа таптырмас серік.",
       tg: "Нӯшокии фораму намакини қатиқӣ — ҳамроҳи беҳтарин барои кабоб.",
       ky: "Сергитүүчү туздуу катык суусундугу — шашлыкка эң сонун кошумча.",
+      zh: "清爽的咸味酸奶饮品 — 烤肉串的绝配。",
     },
     price: 3000,
     photo: photos.ayron,
@@ -1479,7 +1615,7 @@ export const dishes: Dish[] = [
   {
     id: "kompot",
     category: "drinks",
-    name: { uz: "Kompot", ko: "콤포트", ru: "Компот", en: "Dried Fruit Kompot", kk: "Кептірілген жеміс компоты", tg: "Компот аз меваи хушк", ky: "Кургак жемиш компоту" },
+    name: { uz: "Kompot", ko: "콤포트", ru: "Компот", en: "Dried Fruit Kompot", kk: "Кептірілген жеміс компоты", tg: "Компот аз меваи хушк", ky: "Кургак жемиш компоту", zh: "干果康波特" },
     ingredients: {
       uz: "Turshak, mayiz, olma, olcha",
       ko: "말린 살구, 건포도, 사과, 체리",
@@ -1488,6 +1624,7 @@ export const dishes: Dish[] = [
       kk: "Кептірілген өрік, мейіз, алма, шие",
       tg: "Ғӯлинг, мавиз, себ, олуболу",
       ky: "Кургатылган өрүк, мейиз, алма, чие",
+      zh: "杏干、葡萄干、苹果、酸樱桃",
     },
     description: {
       uz: "Quritilgan mevalardan tayyorlanadigan anʼanaviy ichimlik — sovuq holda tortiladi.",
@@ -1497,6 +1634,7 @@ export const dishes: Dish[] = [
       kk: "Кептірілген жемістерден қайнатылған дәстүрлі сусын — сәл тәтті, салқын күйінде ұсынылады.",
       tg: "Нӯшокии анъанавӣ аз меваи хушки дамкардашуда — каме ширин, хунук пешкаш мешавад.",
       ky: "Кургак жемиштерден кайнатылган салттуу суусундук — бир аз таттуу, муздак берилет.",
+      zh: "用干果泡制的传统饮品，微甜，冰镇饮用。",
     },
     price: 3500,
     photo: photos.kompot,
@@ -1505,7 +1643,7 @@ export const dishes: Dish[] = [
   {
     id: "dena",
     category: "drinks",
-    name: { uz: "Dena sharbati", ko: "데나 주스", ru: "Сок Dena", en: "Dena Juice", kk: "Dena шырыны", tg: "Шарбати Dena", ky: "Dena ширеси" },
+    name: { uz: "Dena sharbati", ko: "데나 주스", ru: "Сок Dena", en: "Dena Juice", kk: "Dena шырыны", tg: "Шарбати Dena", ky: "Dena ширеси", zh: "Dena 果汁" },
     ingredients: {
       uz: "Meva sharbati yoki nektari — taʼmlari mavjudligiga qarab",
       ko: "과일 주스·넥타 — 맛은 재고에 따라 다름",
@@ -1514,6 +1652,7 @@ export const dishes: Dish[] = [
       kk: "Жеміс шырыны немесе нектар — бар дәмдер",
       tg: "Шарбат ё нектари мева — маззаҳои мавҷуда",
       ky: "Жемиш ширеси же нектар — бар даамдар",
+      zh: "果汁或果味饮料 — 口味视供应而定",
     },
     description: {
       uz: "Dena meva sharbatlari — sovuq holda tortiladi.",
@@ -1523,6 +1662,7 @@ export const dishes: Dish[] = [
       kk: "Dena жеміс шырындары, салқын күйінде ұсынылады.",
       tg: "Шарбатҳои меваи Dena, хунук пешкаш мешаванд.",
       ky: "Dena жемиш ширелери, муздак берилет.",
+      zh: "Dena 果汁，冰镇饮用。",
     },
     price: 3500,
     photo: photos.dena,
@@ -1531,7 +1671,7 @@ export const dishes: Dish[] = [
   {
     id: "dinay",
     category: "drinks",
-    name: { uz: "Dinay", ko: "디나이", ru: "Dinay", en: "Dinay", kk: "Dinay", tg: "Dinay", ky: "Dinay" },
+    name: { uz: "Dinay", ko: "디나이", ru: "Dinay", en: "Dinay", kk: "Dinay", tg: "Dinay", ky: "Dinay", zh: "Dinay" },
     ingredients: {
       uz: "Suv va ichimliklar — turlari mavjudligiga qarab",
       ko: "생수·음료 — 종류는 재고에 따라 다름",
@@ -1540,6 +1680,7 @@ export const dishes: Dish[] = [
       kk: "Су және сусындар — бары",
       tg: "Об ва нӯшокиҳо — мавҷуда",
       ky: "Суу жана суусундуктар — бары",
+      zh: "饮用水和软饮 — 视供应而定",
     },
     description: {
       uz: "Dinay suvi va ichimliklari — sovuq holda tortiladi.",
@@ -1549,6 +1690,7 @@ export const dishes: Dish[] = [
       kk: "Dinay суы мен сусындары, салқын күйінде ұсынылады.",
       tg: "Об ва нӯшокиҳои Dinay, хунук пешкаш мешаванд.",
       ky: "Dinay суусу жана суусундуктары, муздак берилет.",
+      zh: "Dinay 饮用水和饮品，冰镇饮用。",
     },
     price: 3000,
     photo: photos.dinay,
@@ -1557,7 +1699,7 @@ export const dishes: Dish[] = [
   {
     id: "dyushes-buratino",
     category: "drinks",
-    name: { uz: "Dyushes / Buratino", ko: "듀셰스 / 부라티노", ru: "Дюшес / Буратино", en: "Dyushes / Buratino", kk: "Дюшес / Буратино", tg: "Дюшес / Буратино", ky: "Дюшес / Буратино" },
+    name: { uz: "Dyushes / Buratino", ko: "듀셰스 / 부라티노", ru: "Дюшес / Буратино", en: "Dyushes / Buratino", kk: "Дюшес / Буратино", tg: "Дюшес / Буратино", ky: "Дюшес / Буратино", zh: "Dyushes / Buratino 汽水" },
     ingredients: {
       uz: "Gazli limonad — Dyushes (nok taʼmi) yoki Buratino",
       ko: "탄산 레모네이드 — 듀셰스(배 맛) 또는 부라티노",
@@ -1566,6 +1708,7 @@ export const dishes: Dish[] = [
       kk: "Газдалған лимонад — «Дюшес» (алмұрт) немесе «Буратино»",
       tg: "Лимонади газдор — «Дюшес» (нок) ё «Буратино»",
       ky: "Газдалган лимонад — «Дюшес» (алмурут) же «Буратино»",
+      zh: "气泡柠檬水 — Dyushes（梨味）或 Buratino",
     },
     description: {
       uz: "Klassik gazli limonad — sovuq holda tortiladi.",
@@ -1575,6 +1718,7 @@ export const dishes: Dish[] = [
       kk: "Классикалық газдалған лимонад, салқын күйінде ұсынылады.",
       tg: "Лимонади газдори классикӣ, хунук пешкаш мешавад.",
       ky: "Классикалык газдалган лимонад, муздак берилет.",
+      zh: "经典气泡柠檬水，冰镇饮用。",
     },
     price: 3500,
     photo: photos.dyushesBuratino,
@@ -1583,7 +1727,7 @@ export const dishes: Dish[] = [
   {
     id: "tarxun",
     category: "drinks",
-    name: { uz: "Tarxun", ko: "타르훈", ru: "Тархун", en: "Tarkhun", kk: "Тархун", tg: "Тархун", ky: "Тархун" },
+    name: { uz: "Tarxun", ko: "타르훈", ru: "Тархун", en: "Tarkhun", kk: "Тархун", tg: "Тархун", ky: "Тархун", zh: "龙蒿汽水（Tarkhun）" },
     ingredients: {
       uz: "Tarxun (estragon) taʼmli gazli limonad",
       ko: "타라곤 맛 탄산 레모네이드",
@@ -1592,6 +1736,7 @@ export const dishes: Dish[] = [
       kk: "Тархун дәмді газдалған лимонад",
       tg: "Лимонади газдор бо маззаи тархун",
       ky: "Тархун даамындагы газдалган лимонад",
+      zh: "龙蒿味气泡柠檬水",
     },
     description: {
       uz: "Yashil rangli, salqin tarxun limonadi.",
@@ -1601,6 +1746,7 @@ export const dishes: Dish[] = [
       kk: "Сергітетін жасыл тархун лимонады.",
       tg: "Лимонади сабзи фораму тархунӣ.",
       ky: "Сергитүүчү жашыл тархун лимонады.",
+      zh: "清爽的绿色龙蒿汽水。",
     },
     price: 3500,
     photo: photos.tarxun,
@@ -1609,7 +1755,7 @@ export const dishes: Dish[] = [
   {
     id: "soft-drinks",
     category: "drinks",
-    name: { uz: "Gazli ichimliklar", ko: "탄산음료", ru: "Газированные напитки", en: "Soft Drinks", kk: "Газдалған сусындар", tg: "Нӯшокиҳои газдор", ky: "Газдалган суусундуктар" },
+    name: { uz: "Gazli ichimliklar", ko: "탄산음료", ru: "Газированные напитки", en: "Soft Drinks", kk: "Газдалған сусындар", tg: "Нӯшокиҳои газдор", ky: "Газдалган суусундуктар", zh: "软饮" },
     ingredients: {
       uz: "Turli gazli ichimliklar",
       ko: "여러 가지 탄산음료",
@@ -1618,6 +1764,7 @@ export const dishes: Dish[] = [
       kk: "Түрлі газдалған сусындар",
       tg: "Нӯшокиҳои газдори гуногун",
       ky: "Ар кандай газдалган суусундуктар",
+      zh: "各类软饮",
     },
     description: {
       uz: "Sovuq holda tortiladi.",
@@ -1627,6 +1774,7 @@ export const dishes: Dish[] = [
       kk: "Салқын күйінде ұсынылады.",
       tg: "Хунук пешкаш мешавад.",
       ky: "Муздак берилет.",
+      zh: "冰镇饮用。",
     },
     price: 2500,
     priceTo: 3500,
@@ -1636,7 +1784,7 @@ export const dishes: Dish[] = [
   {
     id: "anor-fresh",
     category: "drinks",
-    name: { uz: "Anor fresh", ko: "석류 생과일주스", ru: "Гранатовый фреш", en: "Fresh Pomegranate Juice", kk: "Анар фрешы", tg: "Шарбати тозаи анор", ky: "Анар фреши" },
+    name: { uz: "Anor fresh", ko: "석류 생과일주스", ru: "Гранатовый фреш", en: "Fresh Pomegranate Juice", kk: "Анар фрешы", tg: "Шарбати тозаи анор", ky: "Анар фреши", zh: "鲜榨石榴汁" },
     ingredients: {
       uz: "Yangi siqilgan anor sharbati",
       ko: "갓 짜낸 석류즙",
@@ -1645,6 +1793,7 @@ export const dishes: Dish[] = [
       kk: "Жаңа сығылған анар шырыны",
       tg: "Шарбати навфушурдаи анор",
       ky: "Жаңы сыгылган анар ширеси",
+      zh: "鲜榨石榴汁",
     },
     description: {
       uz: "Yangi siqilgan anor sharbati.",
@@ -1654,6 +1803,7 @@ export const dishes: Dish[] = [
       kk: "Піскен анардан жаңа сығылған шырын.",
       tg: "Шарбати навфушурда аз анорҳои пухта.",
       ky: "Бышкан анардан жаңы сыгылган шире.",
+      zh: "用成熟石榴鲜榨的果汁。",
     },
     price: 2500,
     photo: photos.anorFresh,
@@ -1662,7 +1812,7 @@ export const dishes: Dish[] = [
   {
     id: "xurmo-fresh",
     category: "drinks",
-    name: { uz: "Xurmo fresh", ko: "감 생과일주스", ru: "Фреш из хурмы", en: "Fresh Persimmon Juice", kk: "Хурма фрешы", tg: "Шарбати тозаи хурмо", ky: "Хурма фреши" },
+    name: { uz: "Xurmo fresh", ko: "감 생과일주스", ru: "Фреш из хурмы", en: "Fresh Persimmon Juice", kk: "Хурма фрешы", tg: "Шарбати тозаи хурмо", ky: "Хурма фреши", zh: "鲜榨柿子汁" },
     ingredients: {
       uz: "Yangi siqilgan xurmo sharbati",
       ko: "갓 갈아 만든 감 주스",
@@ -1671,6 +1821,7 @@ export const dishes: Dish[] = [
       kk: "Жаңа сығылған хурма шырыны",
       tg: "Шарбати навфушурдаи хурмо",
       ky: "Жаңы сыгылган хурма ширеси",
+      zh: "鲜榨柿子汁",
     },
     description: {
       uz: "Pishgan xurmodan tayyorlangan shirin fresh.",
@@ -1680,6 +1831,7 @@ export const dishes: Dish[] = [
       kk: "Піскен хурмадан жасалған тәтті фреш.",
       tg: "Шарбати ширини тоза аз хурмоҳои пухта.",
       ky: "Бышкан хурмадан жасалган таттуу фреш.",
+      zh: "用成熟柿子鲜榨的香甜果汁。",
     },
     price: 2500,
     photo: photos.xurmoFresh,
@@ -1688,7 +1840,7 @@ export const dishes: Dish[] = [
   {
     id: "mojito",
     category: "drinks",
-    name: { uz: "Mojito", ko: "모히토 (무알코올)", ru: "Мохито", en: "Mojito", kk: "Мохито", tg: "Мохито", ky: "Мохито" },
+    name: { uz: "Mojito", ko: "모히토 (무알코올)", ru: "Мохито", en: "Mojito", kk: "Мохито", tg: "Мохито", ky: "Мохито", zh: "莫吉托" },
     ingredients: {
       uz: "Laym, yalpiz, gazli suv, muz — alkogolsiz",
       ko: "라임, 민트, 탄산수, 얼음 — 무알코올",
@@ -1697,6 +1849,7 @@ export const dishes: Dish[] = [
       kk: "Лайм, жалбыз, газдалған су, мұз — алкогольсіз",
       tg: "Лайм, наъно, оби газдор, ях — бе спирт",
       ky: "Лайм, жалбыз, газдалган суу, муз — алкоголсуз",
+      zh: "青柠、薄荷、苏打水、冰块 — 无酒精",
     },
     description: {
       uz: "Laym va yalpizli tetiklantiruvchi alkogolsiz mojito.",
@@ -1706,6 +1859,7 @@ export const dishes: Dish[] = [
       kk: "Лайм мен жалбыз қосылған сергітетін алкогольсіз мохито.",
       tg: "Мохитои фораму беспирт бо лайм ва наъно.",
       ky: "Лайм жана жалбыз кошулган сергитүүчү алкоголсуз мохито.",
+      zh: "清爽的无酒精莫吉托，配青柠和薄荷。",
     },
     price: 2500,
     photo: photos.mojito,
@@ -1714,7 +1868,7 @@ export const dishes: Dish[] = [
   {
     id: "flavis",
     category: "drinks",
-    name: { uz: "Flavis", ko: "플라비스", ru: "Flavis", en: "Flavis", kk: "Flavis", tg: "Flavis", ky: "Flavis" },
+    name: { uz: "Flavis", ko: "플라비스", ru: "Flavis", en: "Flavis", kk: "Flavis", tg: "Flavis", ky: "Flavis", zh: "Flavis" },
     ingredients: {
       uz: "Gazli ichimlik — taʼmlari mavjudligiga qarab",
       ko: "탄산음료 — 맛은 재고에 따라 다름",
@@ -1723,6 +1877,7 @@ export const dishes: Dish[] = [
       kk: "Газдалған сусын — бар дәмдер",
       tg: "Нӯшокии газдор — маззаҳои мавҷуда",
       ky: "Газдалган суусундук — бар даамдар",
+      zh: "碳酸软饮 — 口味视供应而定",
     },
     description: {
       uz: "Flavis gazli ichimligi — sovuq holda tortiladi.",
@@ -1732,6 +1887,7 @@ export const dishes: Dish[] = [
       kk: "Flavis сусыны, салқын күйінде ұсынылады.",
       tg: "Нӯшокии Flavis, хунук пешкаш мешавад.",
       ky: "Flavis суусундугу, муздак берилет.",
+      zh: "Flavis 软饮，冰镇饮用。",
     },
     price: 2500,
     photo: photos.flavis,
@@ -1740,7 +1896,7 @@ export const dishes: Dish[] = [
   {
     id: "b-fresh",
     category: "drinks",
-    name: { uz: "B fresh", ko: "비 프레시", ru: "B fresh", en: "B Fresh", kk: "B Fresh", tg: "B Fresh", ky: "B Fresh" },
+    name: { uz: "B fresh", ko: "비 프레시", ru: "B fresh", en: "B Fresh", kk: "B Fresh", tg: "B Fresh", ky: "B Fresh", zh: "B Fresh" },
     ingredients: {
       uz: "Mevali ichimlik — taʼmlari mavjudligiga qarab",
       ko: "과일 음료 — 맛은 재고에 따라 다름",
@@ -1749,6 +1905,7 @@ export const dishes: Dish[] = [
       kk: "Жеміс сусыны — бар дәмдер",
       tg: "Нӯшокии мевагӣ — маззаҳои мавҷуда",
       ky: "Жемиш суусундугу — бар даамдар",
+      zh: "果味饮料 — 口味视供应而定",
     },
     description: {
       uz: "B fresh mevali ichimligi — sovuq holda tortiladi.",
@@ -1758,6 +1915,7 @@ export const dishes: Dish[] = [
       kk: "B Fresh жеміс сусыны, салқын күйінде ұсынылады.",
       tg: "Нӯшокии мевагии B Fresh, хунук пешкаш мешавад.",
       ky: "B Fresh жемиш суусундугу, муздак берилет.",
+      zh: "B Fresh 果味饮料，冰镇饮用。",
     },
     price: 2500,
     photo: photos.bFresh,
@@ -1767,7 +1925,7 @@ export const dishes: Dish[] = [
     id: "qatiq-stakan",
     category: "drinks",
     alsoIn: [{ category: "salads", before: "tuzlangan-bodring" }],
-    name: { uz: "Qatiq (stakanli)", ko: "카티크 (컵)", ru: "Катык (стакан)", en: "Qatiq (Glass)", kk: "Қатық (стақан)", tg: "Қатиқ (стакан)", ky: "Катык (стакан)" },
+    name: { uz: "Qatiq (stakanli)", ko: "카티크 (컵)", ru: "Катык (стакан)", en: "Qatiq (Glass)", kk: "Қатық (стақан)", tg: "Қатиқ (стакан)", ky: "Катык (стакан)", zh: "酸奶（杯装）" },
     ingredients: {
       uz: "Tabiiy qatiq",
       ko: "천연 카티크(우즈베크식 요구르트)",
@@ -1776,6 +1934,7 @@ export const dishes: Dish[] = [
       kk: "Табиғи қатық",
       tg: "Қатиқи табиӣ",
       ky: "Табигый катык",
+      zh: "天然酸奶（乌兹别克 qatiq）",
     },
     description: {
       uz: "Bir stakan tabiiy qatiq — har qanday taomga juda mos.",
@@ -1785,16 +1944,17 @@ export const dishes: Dish[] = [
       kk: "Бір стақан табиғи қатық — кез келген тағамға жарасады.",
       tg: "Як стакан қатиқи табиӣ — ба ҳар таом мувофиқ аст.",
       ky: "Бир стакан табигый катык — каалаган тамакка жарашат.",
+      zh: "一杯天然酸奶 — 适合搭配任何菜品。",
     },
     price: 1500,
-    portion: { uz: "1 stakan", ko: "1컵", ru: "1 стакан", en: "1 glass", kk: "1 стақан", tg: "1 стакан", ky: "1 стакан" },
+    portion: { uz: "1 stakan", ko: "1컵", ru: "1 стакан", en: "1 glass", kk: "1 стақан", tg: "1 стакан", ky: "1 стакан", zh: "1 杯" },
     photo: photos.qatiqStakan,
     keywords: ["qatiq", "katyk", "katik", "yogurt", "stakan", "glass", "카티크", "요거트"],
   },
   {
     id: "qatiq-05",
     category: "drinks",
-    name: { uz: "Qatiq 0,5 L", ko: "카티크 0.5L", ru: "Катык 0,5 л", en: "Qatiq 0.5 L", kk: "Қатық 0,5 л", tg: "Қатиқ 0,5 л", ky: "Катык 0,5 л" },
+    name: { uz: "Qatiq 0,5 L", ko: "카티크 0.5L", ru: "Катык 0,5 л", en: "Qatiq 0.5 L", kk: "Қатық 0,5 л", tg: "Қатиқ 0,5 л", ky: "Катык 0,5 л", zh: "酸奶 0.5 升" },
     ingredients: {
       uz: "Tabiiy qatiq, 0,5 litr",
       ko: "천연 카티크, 0.5리터",
@@ -1803,6 +1963,7 @@ export const dishes: Dish[] = [
       kk: "Табиғи қатық, 0,5 литр",
       tg: "Қатиқи табиӣ, 0,5 литр",
       ky: "Табигый катык, 0,5 литр",
+      zh: "天然酸奶，0.5 升",
     },
     description: {
       uz: "Yarim litrlik idishda tabiiy qatiq.",
@@ -1812,16 +1973,17 @@ export const dishes: Dish[] = [
       kk: "Жарты литрлік бөтелкедегі табиғи қатық.",
       tg: "Қатиқи табиӣ дар шишаи нимлитра.",
       ky: "Жарым литрлик бөтөлкөдөгү табигый катык.",
+      zh: "半升瓶装天然酸奶。",
     },
     price: 3000,
-    portion: { uz: "0,5 L", ko: "0.5L", ru: "0,5 л", en: "0.5 L", kk: "0,5 л", tg: "0,5 л", ky: "0,5 л" },
+    portion: { uz: "0,5 L", ko: "0.5L", ru: "0,5 л", en: "0.5 L", kk: "0,5 л", tg: "0,5 л", ky: "0,5 л", zh: "0.5 升" },
     photo: photos.qatiqBottle,
     keywords: ["qatiq", "katyk", "katik", "yogurt", "0.5", "0,5", "카티크"],
   },
   {
     id: "qatiq-1l",
     category: "drinks",
-    name: { uz: "Qatiq 1 L", ko: "카티크 1L", ru: "Катык 1 л", en: "Qatiq 1 L", kk: "Қатық 1 л", tg: "Қатиқ 1 л", ky: "Катык 1 л" },
+    name: { uz: "Qatiq 1 L", ko: "카티크 1L", ru: "Катык 1 л", en: "Qatiq 1 L", kk: "Қатық 1 л", tg: "Қатиқ 1 л", ky: "Катык 1 л", zh: "酸奶 1 升" },
     ingredients: {
       uz: "Tabiiy qatiq, 1 litr",
       ko: "천연 카티크, 1리터",
@@ -1830,6 +1992,7 @@ export const dishes: Dish[] = [
       kk: "Табиғи қатық, 1 литр",
       tg: "Қатиқи табиӣ, 1 литр",
       ky: "Табигый катык, 1 литр",
+      zh: "天然酸奶，1 升",
     },
     description: {
       uz: "Bir litrlik idishda tabiiy qatiq — butun oila uchun.",
@@ -1839,16 +2002,17 @@ export const dishes: Dish[] = [
       kk: "Бір литрлік бөтелкедегі табиғи қатық — бүкіл отбасыға жетеді.",
       tg: "Қатиқи табиӣ дар шишаи яклитра — барои тамоми оила басанда аст.",
       ky: "Бир литрлик бөтөлкөдөгү табигый катык — бүт үй-бүлөгө жетет.",
+      zh: "一升瓶装天然酸奶 — 够全家享用。",
     },
     price: 5000,
-    portion: { uz: "1 L", ko: "1L", ru: "1 л", en: "1 L", kk: "1 л", tg: "1 л", ky: "1 л" },
+    portion: { uz: "1 L", ko: "1L", ru: "1 л", en: "1 L", kk: "1 л", tg: "1 л", ky: "1 л", zh: "1 升" },
     photo: photos.qatiqBottle,
     keywords: ["qatiq", "katyk", "katik", "yogurt", "1l", "litr", "카티크"],
   },
   {
     id: "mineral-suv",
     category: "drinks",
-    name: { uz: "Mineral suv", ko: "생수", ru: "Минеральная вода", en: "Mineral Water", kk: "Минералды су", tg: "Оби маъданӣ", ky: "Минералдык суу" },
+    name: { uz: "Mineral suv", ko: "생수", ru: "Минеральная вода", en: "Mineral Water", kk: "Минералды су", tg: "Оби маъданӣ", ky: "Минералдык суу", zh: "矿泉水" },
     ingredients: {
       uz: "Shishadagi mineral suv",
       ko: "병에 든 생수",
@@ -1857,6 +2021,7 @@ export const dishes: Dish[] = [
       kk: "Бөтелкедегі минералды су",
       tg: "Оби маъданӣ дар шиша",
       ky: "Бөтөлкөдөгү минералдык суу",
+      zh: "瓶装矿泉水",
     },
     description: {
       uz: "Sovuq holda tortiladi.",
@@ -1866,6 +2031,7 @@ export const dishes: Dish[] = [
       kk: "Салқын күйінде ұсынылады.",
       tg: "Хунук пешкаш мешавад.",
       ky: "Муздак берилет.",
+      zh: "冰镇饮用。",
     },
     price: null,
     photo: photos.mineralSuv,
@@ -1874,7 +2040,7 @@ export const dishes: Dish[] = [
   {
     id: "chortoq",
     category: "drinks",
-    name: { uz: "Chortoq", ko: "초르톡 미네랄워터", ru: "Чартак", en: "Chortoq Mineral Water", kk: "«Чартақ» минералды суы", tg: "Оби маъдании «Чортоқ»", ky: "«Чартак» минералдык суусу" },
+    name: { uz: "Chortoq", ko: "초르톡 미네랄워터", ru: "Чартак", en: "Chortoq Mineral Water", kk: "«Чартақ» минералды суы", tg: "Оби маъдании «Чортоқ»", ky: "«Чартак» минералдык суусу", zh: "Chortoq 矿泉水" },
     ingredients: {
       uz: "Chortoq mineral suvi",
       ko: "초르톡 미네랄워터",
@@ -1883,6 +2049,7 @@ export const dishes: Dish[] = [
       kk: "«Чартақ» минералды суы",
       tg: "Оби маъдании «Чортоқ»",
       ky: "«Чартак» минералдык суусу",
+      zh: "Chortoq 矿泉水",
     },
     description: {
       uz: "Oʻzbekistonning Chortoq mineral suvi — sovuq holda tortiladi.",
@@ -1892,6 +2059,7 @@ export const dishes: Dish[] = [
       kk: "Өзбекстаннан келген «Чартақ» минералды суы, салқын күйінде ұсынылады.",
       tg: "Оби маъдании «Чортоқ» аз Ӯзбекистон, хунук пешкаш мешавад.",
       ky: "Өзбекстандан келген «Чартак» минералдык суусу, муздак берилет.",
+      zh: "来自乌兹别克斯坦的 Chortoq 矿泉水，冰镇饮用。",
     },
     price: 2500,
     photo: photos.chortoq,
@@ -1900,7 +2068,7 @@ export const dishes: Dish[] = [
   {
     id: "borjomi",
     category: "drinks",
-    name: { uz: "Borjomi", ko: "보르조미 미네랄워터", ru: "Боржоми", en: "Borjomi Mineral Water", kk: "«Боржоми» минералды суы", tg: "Оби маъдании «Боржомӣ»", ky: "«Боржоми» минералдык суусу" },
+    name: { uz: "Borjomi", ko: "보르조미 미네랄워터", ru: "Боржоми", en: "Borjomi Mineral Water", kk: "«Боржоми» минералды суы", tg: "Оби маъдании «Боржомӣ»", ky: "«Боржоми» минералдык суусу", zh: "Borjomi 矿泉水" },
     ingredients: {
       uz: "Gazli mineral suv",
       ko: "탄산 미네랄워터",
@@ -1909,6 +2077,7 @@ export const dishes: Dish[] = [
       kk: "Газдалған минералды су",
       tg: "Оби маъдании газдор",
       ky: "Газдалган минералдык суу",
+      zh: "含气矿泉水",
     },
     description: {
       uz: "Borjomi tabiiy gazli mineral suvi — sovuq holda tortiladi.",
@@ -1918,6 +2087,7 @@ export const dishes: Dish[] = [
       kk: "Табиғи газдалған «Боржоми» минералды суы, салқын күйінде ұсынылады.",
       tg: "Оби маъдании табиатан газдори «Боржомӣ», хунук пешкаш мешавад.",
       ky: "Табигый газдуу «Боржоми» минералдык суусу, муздак берилет.",
+      zh: "Borjomi 天然含气矿泉水，冰镇饮用。",
     },
     price: 3000,
     photo: photos.borjomi,
@@ -1928,7 +2098,7 @@ export const dishes: Dish[] = [
   {
     id: "kartoshka-fri",
     category: "extras",
-    name: { uz: "Kartoshka fri", ko: "감자튀김", ru: "Картофель фри", en: "French Fries", kk: "Фри картобы", tg: "Картошкаи фри", ky: "Фри картошкасы" },
+    name: { uz: "Kartoshka fri", ko: "감자튀김", ru: "Картофель фри", en: "French Fries", kk: "Фри картобы", tg: "Картошкаи фри", ky: "Фри картошкасы", zh: "炸薯条" },
     ingredients: {
       uz: "Kartoshka, tuz",
       ko: "감자, 소금",
@@ -1937,6 +2107,7 @@ export const dishes: Dish[] = [
       kk: "Картоп, тұз",
       tg: "Картошка, намак",
       ky: "Картошка, туз",
+      zh: "土豆、盐",
     },
     description: {
       uz: "Tillarang va qarsildoq qilib qovurilgan kartoshka fri.",
@@ -1946,6 +2117,7 @@ export const dishes: Dish[] = [
       kk: "Алтын түсті, қытырлақ фри картобы.",
       tg: "Картошкаи фрии тиллоранг ва қарсос.",
       ky: "Алтын түстүү, кытырак фри картошкасы.",
+      zh: "金黄酥脆的炸薯条。",
     },
     price: 3000,
     photo: photos.kartoshkaFri,

@@ -24,7 +24,7 @@ export type MenuEdit = {
   updatedAt: number;
 };
 
-export const EMPTY_TEXT: Localized = { uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "" };
+export const EMPTY_TEXT: Localized = { uz: "", ko: "", ru: "", en: "", kk: "", tg: "", ky: "", zh: "" };
 export const isCategory = (value: unknown): value is CategoryId => categories.some((c) => c.id === value);
 
 /** The URL of an uploaded file (Cloudinary, or the same route as the gallery files). */

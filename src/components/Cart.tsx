@@ -831,8 +831,8 @@ export function CartSheet({ open, onClose }: { open: boolean; onClose: () => voi
               <p id="cart-channel" className={styles.flowHint}>
                 {t.cart.channelTitle}
               </p>
-              <div className={styles.channelOptions}>
-                {(["telegram", "sms"] as const).map((c) => (
+              <div className={styles.channelOptions} data-count={restaurant.orderChannels.length}>
+                {restaurant.orderChannels.map((c) => (
                   <button
                     key={c}
                     type="button"

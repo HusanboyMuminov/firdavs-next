@@ -58,7 +58,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: restaurant.name,
       title: ui[locale].metaTitle,
       description: ui[locale].metaDescription,
-      locale: { uz: "uz_UZ", ko: "ko_KR", ru: "ru_RU", en: "en_US", kk: "kk_KZ", tg: "tg_TJ", ky: "ky_KG" }[locale],
+      locale: { uz: "uz_UZ", ko: "ko_KR", ru: "ru_RU", en: "en_US", kk: "kk_KZ", tg: "tg_TJ", ky: "ky_KG", zh: "zh_CN" }[locale],
     },
   };
 }

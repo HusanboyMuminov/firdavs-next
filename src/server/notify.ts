@@ -83,6 +83,14 @@ const ADMIN_TEXT: Record<Locale, (e: AdminEvent) => Text> = {
       : e.kind === "order"
         ? { title: `Жаңы буйрутма #${e.number} · ${e.table}-үстөл · ${typeOf("ky", e.table)}`, body: `${e.items} тамак · ${e.total}` }
         : { title: `Жаңы билдирүү · Конок ${e.guest}`, body: e.preview },
+  zh: (e) =>
+    e.kind === "cancel"
+      ? { title: `订单 #${e.number} 已取消 · ${e.table} 号桌 · ${typeOf("zh", e.table)}`, body: "顾客取消了此订单。" }
+      : e.kind === "guest"
+      ? { title: "新访客", body: `首次打开菜单（${langName(e.guestLang)}）· 今日新访客 ${e.today} 位` }
+      : e.kind === "order"
+        ? { title: `新订单 #${e.number} · ${e.table} 号桌 · ${typeOf("zh", e.table)}`, body: `${e.items} 项 · ${e.total}` }
+        : { title: `新消息 · 顾客 ${e.guest}`, body: e.preview },
 };
 
 const REPLY_TITLE: Record<Locale, string> = {
@@ -93,6 +101,7 @@ const REPLY_TITLE: Record<Locale, string> = {
   kk: "FIRDAVS RESTAURANT жауап берді",
   tg: "FIRDAVS RESTAURANT ҷавоб дод",
   ky: "FIRDAVS RESTAURANT жооп берди",
+  zh: "FIRDAVS RESTAURANT 已回复",
 };
 
 const preview = (text: string) => (text.length > 120 ? `${text.slice(0, 117)}…` : text);

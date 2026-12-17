@@ -190,7 +190,7 @@ function SheetContent({
               );
             })}
             {dish.portion && (
-              <li className={styles.chip}>
+              <li className={`${styles.chip} ${styles.portion}`}>
                 {t.portion}: {dish.portion[lang]}
               </li>
             )}

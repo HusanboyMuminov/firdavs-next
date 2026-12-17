@@ -861,6 +861,10 @@
   gap: 10px;
 }
 
+.channelOptions[data-count="1"] {
+  grid-template-columns: 1fr;
+}
+
 .channel {
   position: relative;
   display: flex;

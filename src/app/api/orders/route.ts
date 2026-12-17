@@ -1,5 +1,6 @@
 import { after, type NextRequest } from "next/server";
 import { isLocale } from "@/i18n/config";
+import { restaurant } from "@/data/restaurant";
 import { formatPrice } from "@/lib/format";
 import { isOrderType, orderTypeOf } from "@/lib/order-type";
 import { isAdminRequest } from "@/server/admin-auth";
@@ -43,7 +44,8 @@ export async function POST(request: NextRequest) {
     !REQUEST_ID.test(requestId) ||
     !isLocale(lang) ||
     !lines ||
-    (channel !== "sms" && channel !== "telegram")
+    (channel !== "sms" && channel !== "telegram") ||
+    !restaurant.orderChannels.includes(channel) // SMS ordering is paused (restaurant.orderChannels)
   ) {
     return errorResponse(400, "invalid_request");
   }

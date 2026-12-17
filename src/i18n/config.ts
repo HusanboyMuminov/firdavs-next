@@ -1,9 +1,9 @@
-export const locales = ["uz", "ko", "ru", "en", "kk", "tg", "ky"] as const;
+export const locales = ["uz", "ko", "ru", "en", "kk", "tg", "ky", "zh"] as const;
 
 export type Locale = (typeof locales)[number];
 
-/** Used when neither the saved choice nor the browser language matches. */
-export const defaultLocale: Locale = "en";
+/** First visit (no saved choice): the menu opens in Uzbek. */
+export const defaultLocale: Locale = "uz";
 
 /** Cookie that remembers the guest's language so the next visit renders in it. */
 export const LOCALE_COOKIE = "menu-lang";
@@ -17,6 +17,7 @@ export const localeLabels: Record<Locale, string> = {
   kk: "ҚАЗ",
   tg: "ТОҶ",
   ky: "КЫР",
+  zh: "中文",
 };
 
 /** Native names (picker menu + accessible labels). */
@@ -28,9 +29,10 @@ export const localeNames: Record<Locale, string> = {
   kk: "Қазақша",
   tg: "Тоҷикӣ",
   ky: "Кыргызча",
+  zh: "简体中文",
 };
 
-/** Every translatable string exists in all seven languages (enforced by TypeScript). */
+/** Every translatable string exists in all eight languages (enforced by TypeScript). */
 export type Localized<T = string> = Record<Locale, T>;
 
 export function isLocale(value: unknown): value is Locale {

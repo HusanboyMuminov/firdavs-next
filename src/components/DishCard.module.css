@@ -94,8 +94,16 @@
 }
 
 .portion {
-  font-size: 12px;
-  color: var(--ink-3);
+  /* "1KG" — a bold badge next to the price */
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  color: var(--burgundy);
+  background: var(--burgundy-tint);
+  white-space: nowrap;
 }
 
 .tags {

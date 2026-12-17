@@ -34,9 +34,9 @@ import { StarMark } from "./Ornament";
 import styles from "./InfoView.module.css";
 
 const MAP_LABELS: Record<"naver" | "kakao" | "google", Record<Locale, string>> = {
-  naver: { uz: "Naver Map", ko: "네이버 지도", ru: "Naver Map", en: "Naver Map", kk: "Naver Map", tg: "Naver Map", ky: "Naver Map" },
-  kakao: { uz: "Kakao Map", ko: "카카오맵", ru: "Kakao Map", en: "Kakao Map", kk: "Kakao Map", tg: "Kakao Map", ky: "Kakao Map" },
-  google: { uz: "Google Maps", ko: "구글 지도", ru: "Google Maps", en: "Google Maps", kk: "Google Maps", tg: "Google Maps", ky: "Google Maps" },
+  naver: { uz: "Naver Map", ko: "네이버 지도", ru: "Naver Map", en: "Naver Map", kk: "Naver Map", tg: "Naver Map", ky: "Naver Map", zh: "Naver 地图" },
+  kakao: { uz: "Kakao Map", ko: "카카오맵", ru: "Kakao Map", en: "Kakao Map", kk: "Kakao Map", tg: "Kakao Map", ky: "Kakao Map", zh: "Kakao 地图" },
+  google: { uz: "Google Maps", ko: "구글 지도", ru: "Google Maps", en: "Google Maps", kk: "Google Maps", tg: "Google Maps", ky: "Google Maps", zh: "谷歌地图" },
 };
 
 function Card({ icon, title, media, children }: { icon: ReactNode; title: string; media?: ReactNode; children: ReactNode }) {

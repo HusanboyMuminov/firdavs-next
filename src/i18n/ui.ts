@@ -2,6 +2,7 @@ import type { Locale } from "./config";
 import { kk } from "./ui.kk";
 import { ky } from "./ui.ky";
 import { tg } from "./ui.tg";
+import { zh } from "./ui.zh";
 
 /** Russian plural form: 1 блюдо, 2 блюда, 5 блюд. */
 function ruPlural(n: number, one: string, few: string, many: string): string {
@@ -87,7 +88,7 @@ const en = {
     savedTitle: "Order saved — please send it",
     savedHint: (phone: string) => `We couldn’t text the kitchen automatically. Send this order by SMS to ${phone} or show this screen to a waiter.`,
     savedHintTelegram: "We couldn’t send your order through the Telegram bot. Please try again or show this screen to a waiter.",
-    telegramOff: "The Telegram bot isn’t connected yet. Show this screen to a waiter, or cancel and send the order by SMS.",
+    telegramOff: "The Telegram bot isn’t connected yet. Please show this screen to a waiter.",
     retryTelegram: "Send again",
     phoneLabel: "Your phone number (optional)",
     phonePlaceholder: "010-1234-5678",
@@ -100,7 +101,7 @@ const en = {
     historySaved: "Saved",
     received: "Your order has been accepted!",
     historyCancelled: "Cancelled",
-    chooseChannel: "Choose how to send the order: Telegram Bot or SMS.",
+    chooseChannel: "Tap the button below to send the order.",
     historyAccepted: "Accepted",
     orderTypeTitle: "Order type",
     dineIn: "Dine-in",
@@ -521,7 +522,7 @@ const uz: UI = {
     savedTitle: "Buyurtma saqlandi — iltimos, yuboring",
     savedHint: (phone: string) => `Oshxonaga avtomatik SMS yuborib boʻlmadi. Buyurtmani ${phone} raqamiga SMS qilib yuboring yoki ushbu ekranni ofitsiantga koʻrsating.`,
     savedHintTelegram: "Buyurtmani Telegram bot orqali yuborib boʻlmadi. Qaytadan urinib koʻring yoki ushbu ekranni ofitsiantga koʻrsating.",
-    telegramOff: "Telegram bot hozircha ulanmagan. Ushbu ekranni ofitsiantga koʻrsating yoki buyurtmani bekor qilib, SMS orqali yuboring.",
+    telegramOff: "Telegram bot hozircha ulanmagan. Iltimos, ushbu ekranni ofitsiantga koʻrsating.",
     retryTelegram: "Qayta yuborish",
     phoneLabel: "Telefon raqamingiz (ixtiyoriy)",
     phonePlaceholder: "010-1234-5678",
@@ -534,7 +535,7 @@ const uz: UI = {
     historySaved: "Saqlandi",
     received: "Buyurtmangiz qabul qilindi!",
     historyCancelled: "Bekor qilindi",
-    chooseChannel: "Buyurtmani qanday yuborishni tanlang: Telegram Bot yoki SMS.",
+    chooseChannel: "Buyurtmani yuborish uchun quyidagi tugmani bosing.",
     historyAccepted: "Qabul qilindi",
     orderTypeTitle: "Buyurtma turi",
     dineIn: "Restoranda",
@@ -953,7 +954,7 @@ const ko: UI = {
     savedTitle: "주문이 저장됐어요 — 전송해 주세요",
     savedHint: (phone: string) => `주방에 자동으로 문자를 보내지 못했어요. 이 주문을 ${phone}(으)로 문자로 보내 주시거나 이 화면을 직원에게 보여 주세요.`,
     savedHintTelegram: "텔레그램 봇으로 주문을 보내지 못했어요. 다시 시도하시거나 이 화면을 직원에게 보여 주세요.",
-    telegramOff: "텔레그램 봇이 아직 연결되지 않았어요. 이 화면을 직원에게 보여 주시거나, 주문을 취소하고 문자로 보내 주세요.",
+    telegramOff: "텔레그램 봇이 아직 연결되지 않았어요. 이 화면을 직원에게 보여 주세요.",
     retryTelegram: "다시 보내기",
     phoneLabel: "전화번호 (선택)",
     phonePlaceholder: "010-1234-5678",
@@ -966,7 +967,7 @@ const ko: UI = {
     historySaved: "저장됨",
     received: "주문이 접수되었습니다!",
     historyCancelled: "취소됨",
-    chooseChannel: "주문 보내는 방법을 선택해 주세요: 텔레그램 봇 또는 문자(SMS).",
+    chooseChannel: "아래 버튼을 눌러 주문을 보내 주세요.",
     historyAccepted: "접수됨",
     orderTypeTitle: "주문 유형",
     dineIn: "매장 식사",
@@ -1385,7 +1386,7 @@ const ru: UI = {
     savedTitle: "Заказ сохранён — отправьте его",
     savedHint: (phone: string) => `Не удалось автоматически отправить SMS на кухню. Отправьте этот заказ SMS на номер ${phone} или покажите экран официанту.`,
     savedHintTelegram: "Не удалось отправить заказ через Telegram-бот. Попробуйте ещё раз или покажите этот экран официанту.",
-    telegramOff: "Telegram-бот пока не подключён. Покажите этот экран официанту или отмените заказ и отправьте его по SMS.",
+    telegramOff: "Telegram-бот пока не подключён. Пожалуйста, покажите этот экран официанту.",
     retryTelegram: "Отправить ещё раз",
     phoneLabel: "Ваш номер телефона (необязательно)",
     phonePlaceholder: "010-1234-5678",
@@ -1398,7 +1399,7 @@ const ru: UI = {
     historySaved: "Сохранён",
     received: "Ваш заказ принят!",
     historyCancelled: "Отменён",
-    chooseChannel: "Выберите, как отправить заказ: Telegram-бот или SMS.",
+    chooseChannel: "Нажмите кнопку ниже, чтобы отправить заказ.",
     historyAccepted: "Принят",
     orderTypeTitle: "Тип заказа",
     dineIn: "В зале",
@@ -1743,4 +1744,4 @@ const ru: UI = {
   },
 };
 
-export const ui: Record<Locale, UI> = { uz, ko, ru, en, kk, tg, ky };
+export const ui: Record<Locale, UI> = { uz, ko, ru, en, kk, tg, ky, zh };

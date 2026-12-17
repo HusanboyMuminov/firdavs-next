@@ -4,26 +4,11 @@ import { defaultLocale, isLocale, LOCALE_COOKIE, type Locale } from "@/i18n/conf
 /**
  * Language without a URL prefix: a QR code can point to "/" (or "/menu") and
  * guests get the prerendered page in their language — the one they picked
- * before (cookie), else their phone's language, else English. No redirect.
+ * before (cookie), else Uzbek (first visit). No redirect.
  */
 function preferredLocale(request: NextRequest): Locale {
   const saved = request.cookies.get(LOCALE_COOKIE)?.value;
-  if (isLocale(saved)) return saved;
-
-  const ranked = (request.headers.get("accept-language") ?? "")
-    .split(",")
-    .map((part, index) => {
-      const [tag, ...params] = part.trim().split(";");
-      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-      return { lang: tag.trim().toLowerCase().split("-")[0], q: q ? Number(q.slice(2)) : 1, index };
-    })
-    .filter((entry) => entry.lang && entry.q > 0)
-    .sort((a, b) => b.q - a.q || a.index - b.index);
-
-  for (const { lang } of ranked) {
-    if (isLocale(lang)) return lang;
-  }
-  return defaultLocale;
+  return isLocale(saved) ? saved : defaultLocale;
 }
 
 /** Same name as ADMIN_COOKIE in server/admin-auth (that module can't be imported here). */

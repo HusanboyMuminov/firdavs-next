@@ -19,6 +19,7 @@ export const restaurant = {
     kk: "Чонджу қ., Токчин-гу, Пэкче-дэро 608, 1-қабат",
     tg: "ш. Чонҷу, Токчин-гу, Пэкче-дэро 608, ошёнаи 1",
     ky: "Чонджу ш., Токчин-гу, Пэкче-дэро 608, 1-кабат",
+    zh: "全州市德津区百济大路 608，1 楼",
   } satisfies Localized,
 
   /** Shown to guests. */
@@ -31,6 +32,11 @@ export const restaurant = {
    * works from phones with a foreign SIM card).
    */
   orderPhone: "+821032382555",
+  /**
+   * How guests can send a table order, in button order. SMS ordering is paused
+   * for now (its code and settings stay) — add "sms" back to offer it again.
+   */
+  orderChannels: ["telegram"] as ("telegram" | "sms")[],
 
   /** Tables are numbered 1…tables; orders for any other number are refused. */
   tables: 14,
